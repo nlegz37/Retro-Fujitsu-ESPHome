@@ -53,10 +53,16 @@ esp32:
 # ESP_LOG tag for it to filter on any more. "fujitsu.climate" (this project's own
 # wrapper) still uses ESP_LOG normally.
 logger:
-  level: DEBUG
-  baud_rate: 115200
+  level: VERBOSE
   logs:
-    fujitsu.climate: DEBUG
+    sensor: INFO
+    binary_sensor: INFO
+    number: INFO
+    select: INFO
+    switch: INFO
+    mqtt: INFO
+    wifi: INFO
+    component: INFO
 
 # WiFi
 wifi:
@@ -80,6 +86,10 @@ wifi:
         id: status_light
         brightness: 100%
         effect: "WiFi Error"
+  manual_ip:
+   static_ip: 192.168.2.22
+   gateway: 192.168.2.1
+   subnet: 255.255.255.0
 
 captive_portal:
 
@@ -516,3 +526,10 @@ interval:
 time:
   - platform: homeassistant
     id: homeassistant_time
+
+
+  # Support Jeedom
+mqtt:
+  broker : 192.168.2.11
+  username : jeedom
+  password : AJFPvwIbo55nesaw34XQ6mndk9hZ7lQi65TE1LDraHkViJDfyl4HmC3O0TBcCqcQ
