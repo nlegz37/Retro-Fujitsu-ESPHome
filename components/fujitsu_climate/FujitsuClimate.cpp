@@ -130,10 +130,10 @@ void FujitsuClimate::setup() {
   // component, which used to apply this via its own `mode: {pullup: true}` option.
   pinMode(this->rx_pin_, INPUT_PULLUP);
 
-  this->heat_pump.connect(&Serial2, /*secondary=*/true, this->rx_pin_, this->tx_pin_);
+  this->heat_pump.connect(&Serial2, /*secondary=*/false, this->rx_pin_, this->tx_pin_);
   // Upstream's own debugPrint field (not a setDebug() method -- vendored verbatim,
   // see FujiHeatPump.h) defaults to false already; set explicitly here for clarity.
-  this->heat_pump.debugPrint = false;
+  this->heat_pump.debugPrint = true;
 
   ESP_LOGI(TAG, "Fujitsu Climate (Phase 4): connecting as SECONDARY on Serial2, rx=%d tx=%d",
            this->rx_pin_, this->tx_pin_);
@@ -235,8 +235,8 @@ void FujitsuClimate::update_bus_status_() {
     }
   }
 
-  if (this->hardware_present_ && this->raw_frame_other_text_sensor_ != nullptr && this->heat_pump.hasOtherFrame()) {
-    byte *frame = this->heat_pump.getLastOtherFrame();
+//  if (this->hardware_present_ && this->raw_frame_other_text_sensor_ != nullptr && this->heat_pump.hasOtherFrame()) {
+  if (this->raw_frame_other_text_sensor_ != nullptr && this->heat_pump.hasOtherFrame()) {    byte *frame = this->heat_pump.getLastOtherFrame();
     uint32_t now = millis();
     bool changed = !this->raw_other_initialized_ || memcmp(frame, this->last_raw_other_, 8) != 0;
     bool due = (now - this->last_raw_other_publish_ms_) > 250;
