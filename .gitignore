@@ -12,3 +12,4 @@ _codeql_detected_source_root
 compile_log.txt
 upload_log.txt
 
+retrofujitsu.yaml
