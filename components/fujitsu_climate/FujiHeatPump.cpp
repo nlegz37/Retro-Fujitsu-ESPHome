@@ -7,6 +7,11 @@
 
 #include "FujiHeatPump.h"
 
+static byte g_lastRemoteTemp = 0;  // température vue depuis la télécommande secondaire
+
+#include "esphome/core/log.h"
+static const char *const RAW_TAG = "fuji.raw";
+
 FujiFrame FujiHeatPump::decodeFrame() {
   FujiFrame ff;
 
@@ -98,6 +103,7 @@ void FujiHeatPump::connect(HardwareSerial *serial, bool secondary, int rxPin = -
   } else {
     controllerIsPrimary = true;
     controllerAddress = static_cast<byte>(FujiAddress::PRIMARY);
+    seenSecondaryController = true;  // TEST : interroger la telecommande secondaire
   }
 
   lastFrameReceived = 0;
@@ -127,6 +133,10 @@ void FujiHeatPump::sendPendingFrame() {
           esp_rom_delay_us((uint32_t) remain);
       }
     }
+    
+	// 261123 Ajouté en debug
+    ESP_LOGD(RAW_TAG, "--> %02X %02X %02X %02X %02X %02X %02X %02X", writeBuf[0] ^ 0xFF, writeBuf[1] ^ 0xFF, writeBuf[2] ^ 0xFF, writeBuf[3] ^ 0xFF, writeBuf[4] ^ 0xFF, writeBuf[5] ^ 0xFF, writeBuf[6] ^ 0xFF, writeBuf[7] ^ 0xFF);
+    
     _serial->write(writeBuf, 8);
     _serial->flush();
     pendingFrame = false;
@@ -152,6 +162,7 @@ bool FujiHeatPump::waitForFrame() {
     for (int i = 0; i < 8; i++) {
       readBuf[i] ^= 0xFF;
     }
+    ESP_LOGD(RAW_TAG, "<-- %02X %02X %02X %02X %02X %02X %02X %02X", readBuf[0], readBuf[1], readBuf[2], readBuf[3], readBuf[4], readBuf[5], readBuf[6], readBuf[7]);
 
     ff = decodeFrame();
 
@@ -206,6 +217,11 @@ bool FujiHeatPump::waitForFrame() {
           ff.unknownBit = true;
           ff.writeBit = 0;
           ff.messageType = static_cast<byte>(FujiMessageType::STATUS);
+
+	// ESSAI du 21/11/26
+	if (ff.controllerTemp == 0) {
+            ff.controllerTemp = g_lastRemoteTemp ? g_lastRemoteTemp : 20;
+          }
 
         } else {
           if (controllerIsPrimary) {
@@ -344,8 +360,9 @@ bool FujiHeatPump::waitForFrame() {
     } else if (ff.messageDest == static_cast<byte>(FujiAddress::SECONDARY)) {
       seenSecondaryController = true;
       currentState.controllerTemp = ff.controllerTemp;  // we dont have a temp sensor, use the temp reading from the secondary controller
+    } else if (ff.messageSource == static_cast<byte>(FujiAddress::SECONDARY) && ff.controllerTemp > 0) {
+      g_lastRemoteTemp = ff.controllerTemp;
     }
-
     return true;
   }
 
