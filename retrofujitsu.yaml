@@ -530,6 +530,6 @@ time:
 
   # Support Jeedom
 mqtt:
-  broker : 192.168.2.11
-  username : jeedom
-  password : AJFPvwIbo55nesaw34XQ6mndk9hZ7lQi65TE1LDraHkViJDfyl4HmC3O0TBcCqcQ
+  broker: 192.168.2.11
+  username: jeedom
+  password: !secret mqtt_password
