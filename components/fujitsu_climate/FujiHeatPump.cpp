@@ -12,6 +12,16 @@ static byte g_lastRemoteTemp = 0;  // température vue depuis la télécommande 
 #include "esphome/core/log.h"
 static const char *const RAW_TAG = "fuji.raw";
 
+// Detection automatique de la telecommande secondaire (0x21) -- mode principal uniquement.
+// Telecommande entendue depuis moins de kSecondaryTimeoutMs : on lui passe la parole (20 A1 ...).
+// Sinon : reponse directe a la clim (20 81 ...), avec un appel de test tous les kProbeEvery cycles
+// pour detecter son retour (jamais pendant qu'une commande est en attente).
+static unsigned long g_lastSecondaryHeardMs = 0;        // derniere trame recue de la telecommande
+static uint8_t g_probeCounter = 0;                      // cycles depuis le dernier appel de test
+static bool g_remoteWasAlive = false;                   // pour journaliser les changements d'etat
+static const unsigned long kSecondaryTimeoutMs = 5000;  // absente apres 5 s de silence
+static const uint8_t kProbeEvery = 10;                  // sans telecommande : un appel de test tous les 10 cycles
+
 FujiFrame FujiHeatPump::decodeFrame() {
   FujiFrame ff;
 
@@ -103,7 +113,7 @@ void FujiHeatPump::connect(HardwareSerial *serial, bool secondary, int rxPin = -
   } else {
     controllerIsPrimary = true;
     controllerAddress = static_cast<byte>(FujiAddress::PRIMARY);
-    seenSecondaryController = true;  // TEST : interroger la telecommande secondaire
+    // seenSecondaryController est recalcule a chaque cycle (detection automatique, voir waitForFrame)
   }
 
   lastFrameReceived = 0;
@@ -203,6 +213,24 @@ bool FujiHeatPump::waitForFrame() {
           // this is what most frames are
           ff.messageSource = controllerAddress;
 
+          if (controllerIsPrimary) {
+            bool remoteAlive = g_lastSecondaryHeardMs != 0 &&
+                               (millis() - g_lastSecondaryHeardMs) < kSecondaryTimeoutMs;
+            bool probe = false;
+            if (!remoteAlive && updateFields == 0) {
+              if (++g_probeCounter >= kProbeEvery) {
+                g_probeCounter = 0;
+                probe = true;
+              }
+            }
+            if (remoteAlive != g_remoteWasAlive) {
+              g_remoteWasAlive = remoteAlive;
+              ESP_LOGI(RAW_TAG, "Telecommande murale %s",
+                       remoteAlive ? "detectee -> relais via la telecommande" : "absente -> reponse directe a la clim");
+            }
+            seenSecondaryController = remoteAlive || probe;
+          }
+
           if (seenSecondaryController) {
             ff.messageDest = static_cast<byte>(FujiAddress::SECONDARY);
             ff.loginBit = true;
@@ -218,8 +246,9 @@ bool FujiHeatPump::waitForFrame() {
           ff.writeBit = 0;
           ff.messageType = static_cast<byte>(FujiMessageType::STATUS);
 
-	// ESSAI du 21/11/26
-	if (ff.controllerTemp == 0) {
+          if (!seenSecondaryController) {
+            // Reponse directe a la clim : on fournit nous-memes la temperature de la piece
+            // (derniere valeur connue de la telecommande, sinon 20 degres par defaut).
             ff.controllerTemp = g_lastRemoteTemp ? g_lastRemoteTemp : 20;
           }
 
@@ -290,6 +319,8 @@ bool FujiHeatPump::waitForFrame() {
         }
 
         memcpy(&currentState, &ff, sizeof(FujiFrame));
+        // Temperature affichee : celle de la telecommande (le 7e octet de la trame clim est un indicateur)
+        if (g_lastRemoteTemp > 0) currentState.controllerTemp = g_lastRemoteTemp;
 
       } else if (ff.messageType == static_cast<byte>(FujiMessageType::LOGIN)) {
         // received a login frame OK frame
@@ -360,8 +391,10 @@ bool FujiHeatPump::waitForFrame() {
     } else if (ff.messageDest == static_cast<byte>(FujiAddress::SECONDARY)) {
       seenSecondaryController = true;
       currentState.controllerTemp = ff.controllerTemp;  // we dont have a temp sensor, use the temp reading from the secondary controller
-    } else if (ff.messageSource == static_cast<byte>(FujiAddress::SECONDARY) && ff.controllerTemp > 0) {
-      g_lastRemoteTemp = ff.controllerTemp;
+    } else if (ff.messageSource == static_cast<byte>(FujiAddress::SECONDARY)) {
+      // Trame emise par la telecommande secondaire : elle est presente
+      g_lastSecondaryHeardMs = millis();
+      if (ff.controllerTemp > 0) g_lastRemoteTemp = ff.controllerTemp;
     }
     return true;
   }
