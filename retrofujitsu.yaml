@@ -65,13 +65,17 @@ logger:
     component: INFO
 
 # WiFi
+# Wi-Fi configurable comme un accessoire du commerce (30 Nov 2026) :
+# - aucun reseau ecrit ici : au premier demarrage (ou apres reinitialisation), l'ESP32
+#   cree le point d'acces "Aircon-Setup" ; s'y connecter avec un telephone ouvre le
+#   portail captif (liste des reseaux detectes + mot de passe), enregistre en memoire ;
+# - IP automatique (DHCP). Pour une adresse fixe, faire une reservation DHCP sur la box ;
+# - reinitialisation : appui long (5 s) sur le bouton BOOT, ou bouton
+#   "Reinitialiser le Wi-Fi" de la page web -> retour au point d'acces.
 wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-
   ap:
-    ssid: "Aircon-Fallback"
-    password: "fallback123"
+    ssid: "Aircon-Setup"
+    password: !secret ap_password
 
   on_connect:
     - logger.log: "WiFi Connected!"
@@ -86,10 +90,6 @@ wifi:
         id: status_light
         brightness: 100%
         effect: "WiFi Error"
-  manual_ip:
-   static_ip: 192.168.2.22
-   gateway: 192.168.2.1
-   subnet: 255.255.255.0
 
 captive_portal:
 
@@ -415,6 +415,25 @@ binary_sensor:
     name: "Status"
     id: system_status
 
+  # Bouton BOOT de la carte (GPIO0) : appui long de 5 a 30 s = reinitialisation du Wi-Fi
+  # (et des reglages memorises), puis redemarrage en point d'acces "Aircon-Setup".
+  - platform: gpio
+    name: "Bouton BOOT"
+    id: boot_button
+    internal: true
+    pin:
+      number: GPIO0
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    on_click:
+      min_length: 5s
+      max_length: 30s
+      then:
+        - logger.log: "Appui long sur BOOT -> reinitialisation du Wi-Fi"
+        - button.press: reset_wifi
+
   # 2 Sep 2026: restructured to a nested schema so a second binary_sensor (In Sync,
   # part of the requested-vs-actual state sync feature -- plan-to-completion.md) could
   # be added alongside Bus Alive. bus_alive keeps its previous device_class/
@@ -503,6 +522,13 @@ button:
   - platform: safe_mode
     name: "Safe Mode Boot"
     entity_category: diagnostic
+
+  # Efface le Wi-Fi enregistre (et les autres reglages memorises) puis redemarre :
+  # l'ESP32 repasse en point d'acces "Aircon-Setup".
+  - platform: factory_reset
+    name: "Reinitialiser le Wi-Fi"
+    id: reset_wifi
+    entity_category: config
 
 # Diagnostic interval
 interval:
