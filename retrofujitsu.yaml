@@ -66,6 +66,8 @@ logger:
   # Pour un diagnostic du bus, passer level a DEBUG et ajouter sous logs: "fuji.raw: DEBUG"
   # pour voir chaque trame (<-- recue / --> emise). Ne jamais mettre un tag plus bavard que level.
   level: INFO
+  logs:
+    captive_portal: WARN   # evite d'afficher le mot de passe Wi-Fi en clair dans les logs
 
 # WiFi
 # Wi-Fi configurable comme un accessoire du commerce (30 Nov 2026) :
