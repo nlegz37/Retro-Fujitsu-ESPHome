@@ -66,6 +66,8 @@ logger:
   # Pour un diagnostic du bus, passer level a DEBUG et ajouter sous logs: "fuji.raw: DEBUG"
   # pour voir chaque trame (<-- recue / --> emise). Ne jamais mettre un tag plus bavard que level.
   level: INFO
+  logs:
+    captive_portal: WARN   # evite d'afficher le mot de passe Wi-Fi en clair dans les logs
 
 # WiFi
 # Wi-Fi configurable comme un accessoire du commerce (30 Nov 2026) :
@@ -81,7 +83,11 @@ wifi:
     password: !secret ap_password
 
   on_connect:
-    - logger.log: "WiFi Connected!"
+    - lambda: |-
+        auto b = wifi::global_wifi_component->wifi_bssid();
+        ESP_LOGI("wifi", "Connecte -> IP %s, borne %02X:%02X:%02X:%02X:%02X:%02X",
+                 wifi::global_wifi_component->wifi_sta_ip_addresses()[0].str().c_str(),
+                 b[0], b[1], b[2], b[3], b[4], b[5]);
     - light.turn_on:
         id: status_light
         brightness: 100%
@@ -98,6 +104,7 @@ captive_portal:
 
 # Home Assistant API
 api:
+  reboot_timeout: 0s   # pas de redemarrage toutes les 15 min sans Home Assistant (Jeedom passe par MQTT)
   on_client_connected:
     - logger.log: "Home Assistant Connected!"
     - light.turn_on:
