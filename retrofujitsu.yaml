@@ -27,6 +27,12 @@
 # crash, so this is a considered change, not an oversight. Flip it off in HA/the web
 # UI any time you want read-only monitoring (e.g. while testing new firmware).
 
+# Valeurs MQTT par defaut, utilisees tant qu'aucun reglage n'a ete saisi dans la page
+# web (rubrique "MQTT - ...") ou apres une reinitialisation.
+substitutions:
+  mqtt_broker_default: "192.168.2.11"
+  mqtt_user_default: "jeedom"
+
 esphome:
   name: aircon
   friendly_name: "Aircon"
@@ -36,6 +42,9 @@ esphome:
   on_boot:
     priority: 600
     then:
+      # Applique les reglages MQTT memorises avant le demarrage du client MQTT
+      # (priorite 600 : apres la restauration des globals, avant MQTT a 200).
+      - script.execute: apply_mqtt_config
       - logger.log: "Fujitsu Phase 4 - vendored engine, continuous secondary-controller reply loop"
       - light.turn_on:
           id: status_light
@@ -244,6 +253,22 @@ sensor:
 # the same underlying value via the climate entity's own make_call(), so it is visible
 # and settable in HA (and the web UI) in every mode, including Auto.
 number:
+  - platform: template
+    name: "MQTT - Port"
+    id: num_mqtt_port
+    icon: "mdi:ethernet"
+    entity_category: config
+    mode: box
+    min_value: 1
+    max_value: 65535
+    step: 1
+    update_interval: 5s
+    lambda: 'return (float) (id(cfg_mqtt_port) > 0 ? id(cfg_mqtt_port) : 1883);'
+    set_action:
+      - globals.set:
+          id: cfg_mqtt_port
+          value: !lambda 'return (int) x;'
+
   - platform: template
     name: "Set Temperature"
     id: fujitsu_set_temperature
@@ -523,6 +548,18 @@ button:
     name: "Safe Mode Boot"
     entity_category: diagnostic
 
+  # Applique les reglages "MQTT - ..." saisis dans la page web et reconnecte le client MQTT.
+  - platform: template
+    name: "MQTT - Appliquer"
+    icon: "mdi:check-network"
+    entity_category: config
+    on_press:
+      - logger.log: "Application des nouveaux reglages MQTT"
+      - script.execute: apply_mqtt_config
+      - lambda: |-
+          id(mqtt_client)->disable();
+          id(mqtt_client)->enable();
+
   # Efface le Wi-Fi enregistre (et les autres reglages memorises) puis redemarre :
   # l'ESP32 repasse en point d'acces "Aircon-Setup".
   - platform: factory_reset
@@ -556,6 +593,85 @@ time:
 
   # Support Jeedom
 mqtt:
-  broker: 192.168.2.11
-  username: jeedom
+  id: mqtt_client
+  broker: ${mqtt_broker_default}
+  username: ${mqtt_user_default}
   password: !secret mqtt_password
+  # Pas de redemarrage automatique si le broker est injoignable (reglages en cours de
+  # saisie, Jeedom arrete...) : la clim et la page web continuent de fonctionner.
+  reboot_timeout: 0s
+
+# Reglages MQTT modifiables depuis la page web, memorises en flash.
+# Vides = valeurs par defaut ci-dessus (substitutions + secrets.yaml).
+globals:
+  - id: cfg_mqtt_host
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 63
+    initial_value: '""'
+  - id: cfg_mqtt_port
+    type: int
+    restore_value: true
+    initial_value: '0'
+  - id: cfg_mqtt_user
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 63
+    initial_value: '""'
+  - id: cfg_mqtt_pass
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 63
+    initial_value: '""'
+
+script:
+  - id: apply_mqtt_config
+    then:
+      - lambda: |-
+          if (!id(cfg_mqtt_host).empty()) id(mqtt_client)->set_broker_address(id(cfg_mqtt_host));
+          if (id(cfg_mqtt_port) > 0) id(mqtt_client)->set_broker_port(id(cfg_mqtt_port));
+          if (!id(cfg_mqtt_user).empty()) id(mqtt_client)->set_username(id(cfg_mqtt_user));
+          if (!id(cfg_mqtt_pass).empty()) id(mqtt_client)->set_password(id(cfg_mqtt_pass));
+
+text:
+  - platform: template
+    name: "MQTT - Broker (IP ou nom)"
+    id: txt_mqtt_host
+    icon: "mdi:server-network"
+    entity_category: config
+    mode: text
+    max_length: 63
+    update_interval: 5s
+    lambda: |-
+      return id(cfg_mqtt_host).empty() ? std::string("${mqtt_broker_default}") : id(cfg_mqtt_host);
+    set_action:
+      - globals.set:
+          id: cfg_mqtt_host
+          value: !lambda 'return x;'
+  - platform: template
+    name: "MQTT - Utilisateur"
+    id: txt_mqtt_user
+    icon: "mdi:account"
+    entity_category: config
+    mode: text
+    max_length: 63
+    update_interval: 5s
+    lambda: |-
+      return id(cfg_mqtt_user).empty() ? std::string("${mqtt_user_default}") : id(cfg_mqtt_user);
+    set_action:
+      - globals.set:
+          id: cfg_mqtt_user
+          value: !lambda 'return x;'
+  # Mot de passe : jamais relu ni publie (masque dans la page web, aucun etat MQTT).
+  - platform: template
+    name: "MQTT - Mot de passe"
+    id: txt_mqtt_pass
+    icon: "mdi:key"
+    entity_category: config
+    mode: password
+    max_length: 63
+    lambda: 'return {};'
+    set_action:
+      - globals.set:
+          id: cfg_mqtt_pass
+          value: !lambda 'return x;'
