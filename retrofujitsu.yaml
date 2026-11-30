@@ -85,8 +85,9 @@ wifi:
   on_connect:
     - lambda: |-
         auto b = wifi::global_wifi_component->wifi_bssid();
-        ESP_LOGI("wifi", "Connecte -> IP %s, borne %02X:%02X:%02X:%02X:%02X:%02X",
-                 wifi::global_wifi_component->wifi_sta_ip_addresses()[0].str().c_str(),
+        char ip[network::IP_ADDRESS_BUFFER_SIZE];
+        wifi::global_wifi_component->wifi_sta_ip_addresses()[0].str_to(ip);
+        ESP_LOGI("wifi", "Connecte -> IP %s, borne %02X:%02X:%02X:%02X:%02X:%02X", ip,
                  b[0], b[1], b[2], b[3], b[4], b[5]);
     - light.turn_on:
         id: status_light
