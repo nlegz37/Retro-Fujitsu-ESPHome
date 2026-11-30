@@ -14,13 +14,16 @@ static const char *const RAW_TAG = "fuji.raw";
 
 // Detection automatique de la telecommande secondaire (0x21) -- mode principal uniquement.
 // Telecommande entendue depuis moins de kSecondaryTimeoutMs : on lui passe la parole (20 A1 ...).
-// Sinon : reponse directe a la clim (20 81 ...), avec un appel de test tous les kProbeEvery cycles
+// Sinon : reponse directe a la clim (20 81 ...). Les appels de test (20 A1 ...) ne sont faits que pendant
+// la premiere minute apres le demarrage : au-dela, une telecommande rebranchee s'annonce d'elle-meme
+// (trame 21 80 10 ...), et des appels sans reponse font lever l'indicateur d'erreur de la clim.
 // pour detecter son retour (jamais pendant qu'une commande est en attente).
 static unsigned long g_lastSecondaryHeardMs = 0;        // derniere trame recue de la telecommande
 static uint8_t g_probeCounter = 0;                      // cycles depuis le dernier appel de test
 static bool g_remoteWasAlive = false;                   // pour journaliser les changements d'etat
 static const unsigned long kSecondaryTimeoutMs = 5000;  // absente apres 5 s de silence
 static const uint8_t kProbeEvery = 10;                  // sans telecommande : un appel de test tous les 10 cycles
+static const unsigned long kProbeWindowMs = 60000;      // appels de test seulement pendant la 1re minute apres le demarrage
 
 FujiFrame FujiHeatPump::decodeFrame() {
   FujiFrame ff;
@@ -217,7 +220,7 @@ bool FujiHeatPump::waitForFrame() {
             bool remoteAlive = g_lastSecondaryHeardMs != 0 &&
                                (millis() - g_lastSecondaryHeardMs) < kSecondaryTimeoutMs;
             bool probe = false;
-            if (!remoteAlive && updateFields == 0) {
+            if (!remoteAlive && updateFields == 0 && millis() < kProbeWindowMs) {
               if (++g_probeCounter >= kProbeEvery) {
                 g_probeCounter = 0;
                 probe = true;
