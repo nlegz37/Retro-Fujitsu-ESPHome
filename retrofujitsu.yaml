@@ -62,16 +62,10 @@ esp32:
 # ESP_LOG tag for it to filter on any more. "fujitsu.climate" (this project's own
 # wrapper) still uses ESP_LOG normally.
 logger:
-  level: VERBOSE
-  logs:
-    sensor: INFO
-    binary_sensor: INFO
-    number: INFO
-    select: INFO
-    switch: INFO
-    mqtt: INFO
-    wifi: INFO
-    component: INFO
+  # INFO : logs calmes (demarrage, detection de la telecommande, avertissements, erreurs).
+  # Pour un diagnostic du bus, passer level a DEBUG et ajouter sous logs: "fuji.raw: DEBUG"
+  # pour voir chaque trame (<-- recue / --> emise). Ne jamais mettre un tag plus bavard que level.
+  level: INFO
 
 # WiFi
 # Wi-Fi configurable comme un accessoire du commerce (30 Nov 2026) :
