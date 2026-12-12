@@ -211,8 +211,32 @@ web_server:
   version: 2
   log: false
 
+# Bus I2C pour la sonde d'ambiance SHT40 (DevKit V1 : SDA = D21, SCL = D22).
+# Le tactile d'un futur ecran pourra se brancher en parallele (adresse differente).
+i2c:
+  id: bus_i2c
+  sda: GPIO21
+  scl: GPIO22
+  scan: true
+
 # Diagnostic sensors
 sensor:
+  # Sonde d'ambiance SHT40 (adresse 0x44). Placer le capteur loin de l'ESP32 et
+  # de l'alimentation, sinon la mesure est faussee par leur chaleur.
+  - platform: sht4x
+    address: 0x44
+    update_interval: 30s
+    temperature:
+      name: "Temperature piece"
+      id: room_temp
+      accuracy_decimals: 1
+      filters:
+        - offset: 0.0   # correction eventuelle apres comparaison avec un thermometre
+    humidity:
+      name: "Humidite piece"
+      id: room_humidity
+      accuracy_decimals: 0
+
   - platform: wifi_signal
     name: "WiFi Signal"
     id: wifi_signal_sensor
