@@ -34,8 +34,8 @@ substitutions:
   mqtt_user_default: "jeedom"
 
 esphome:
-  name: aircon
-  friendly_name: "Aircon"
+  name: aircon16
+  friendly_name: "Aircon16"
   project:
     name: "james.retro-fujitsu"
     version: "4A.13-rc1"
