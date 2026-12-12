@@ -104,6 +104,9 @@ class FujitsuClimate : public climate::Climate, public Component {
   void set_bus_status_text_sensor(text_sensor::TextSensor *s) { bus_status_text_sensor_ = s; }
   void set_corrected_setpoint_sensor(sensor::Sensor *s) { corrected_setpoint_sensor_ = s; }
   void set_corrected_room_temp_sensor(sensor::Sensor *s) { corrected_room_temp_sensor_ = s; }
+  // Dec 2026 -- temperature affichee (climate + Room Temp) : NAN = celle du bus (telecommande
+  // ou valeur envoyee a la clim), sinon la valeur fournie (sonde ESP).
+  void set_display_temp(float t) { display_temp_override_ = t; }
   // 10 Sep 2026 -- Swing Icon. Decoded upstream (byte 5 bit 2, FujiHeatPump::getSwingMode()).
   // Live-tested 28 Oct 2026 against the wired remote's swing icon: matches while the unit is
   // running; while off/standby the remote hides the icon but this still reads On. Read-only.
@@ -212,6 +215,7 @@ class FujitsuClimate : public climate::Climate, public Component {
   bool corrected_sensors_initialized_{false};
   float last_corrected_setpoint_{NAN};
   float last_corrected_room_temp_{NAN};
+  float display_temp_override_{NAN};
   bool swing_initialized_{false};
   int last_swing_bit_{-1};
   uint32_t last_swing_publish_ms_{0};

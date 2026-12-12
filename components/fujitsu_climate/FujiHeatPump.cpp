@@ -250,9 +250,19 @@ bool FujiHeatPump::waitForFrame() {
           ff.messageType = static_cast<byte>(FujiMessageType::STATUS);
 
           if (!seenSecondaryController) {
-            // Reponse directe a la clim : on fournit nous-memes la temperature de la piece
-            // (derniere valeur connue de la telecommande, sinon 20 degres par defaut).
-            ff.controllerTemp = g_lastRemoteTemp ? g_lastRemoteTemp : 20;
+            // Reponse directe a la clim : on fournit nous-memes la temperature de la piece.
+            // Source choisie dans la page web : sonde de l'ESP si elle a une mesure valide,
+            // sinon derniere valeur connue de la telecommande, sinon 20 degres par defaut.
+            uint8_t ext = externalTemp;
+            if (useExternalTemp && ext > 0) {
+              ff.controllerTemp = ext;
+              externalTempInUse = true;
+            } else {
+              ff.controllerTemp = g_lastRemoteTemp ? g_lastRemoteTemp : 20;
+              externalTempInUse = false;
+            }
+          } else {
+            externalTempInUse = false;
           }
 
         } else {
@@ -323,7 +333,8 @@ bool FujiHeatPump::waitForFrame() {
 
         memcpy(&currentState, &ff, sizeof(FujiFrame));
         // Temperature affichee : celle de la telecommande (le 7e octet de la trame clim est un indicateur)
-        if (g_lastRemoteTemp > 0) currentState.controllerTemp = g_lastRemoteTemp;
+        if (externalTempInUse) currentState.controllerTemp = externalTemp;
+        else if (g_lastRemoteTemp > 0) currentState.controllerTemp = g_lastRemoteTemp;
 
       } else if (ff.messageType == static_cast<byte>(FujiMessageType::LOGIN)) {
         // received a login frame OK frame
@@ -456,6 +467,10 @@ byte FujiHeatPump::getEconomyMode() { return currentState.economyMode; }
 byte FujiHeatPump::getSwingMode() { return currentState.swingMode; }
 byte FujiHeatPump::getSwingStep() { return currentState.swingStep; }
 byte FujiHeatPump::getControllerTemp() { return currentState.controllerTemp; }
+
+bool FujiHeatPump::isRemoteAlive() {
+  return g_lastSecondaryHeardMs != 0 && (millis() - g_lastSecondaryHeardMs) < kSecondaryTimeoutMs;
+}
 
 FujiFrame *FujiHeatPump::getCurrentState() { return &currentState; }
 
