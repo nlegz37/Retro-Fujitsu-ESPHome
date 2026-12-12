@@ -268,6 +268,7 @@ sensor:
       name: "Room Temp"
       entity_category: ""
       id: corrected_room_temp
+      accuracy_decimals: 1
 
 # Settable setpoint, independent of the climate entity's own target_temperature.
 # 20 Aug 2026 -- added because Home Assistant's own ESPHome climate integration
@@ -326,13 +327,13 @@ number:
 # same climate make_call() path control() already gates behind "Aircon Control
 # Enabled".
 select:
-  # Dec 2026 -- sonde d'ambiance envoyee a la clim quand l'ESP lui repond directement
-  # (telecommande murale debranchee). Tant que la telecommande est branchee, c'est elle
-  # qui fournit sa temperature a la clim et ce choix n'a pas d'effet (voir "Source
-  # temperature effective"). Repli automatique sur la derniere valeur de la telecommande
-  # si la sonde ne repond plus depuis 2 minutes.
+  # Dec 2026 -- temperature de la piece affichee et publiee (entite climate + "Room Temp",
+  # donc celle que recoit Jeedom). N'agit pas sur la regulation de la clim : celle-ci
+  # recoit automatiquement la temperature de la telecommande quand elle est branchee, et
+  # celle de la sonde ESP quand la telecommande est absente (voir "Temperature envoyee a
+  # la clim"). Si la sonde ne repond plus depuis 2 minutes, retour a la telecommande.
   - platform: template
-    name: "Source temperature"
+    name: "Temperature affichee"
     id: temp_source
     icon: "mdi:thermometer-lines"
     entity_category: config
@@ -441,9 +442,9 @@ select:
 
 # Text sensors
 text_sensor:
-  # Dec 2026 -- quelle temperature la clim recoit reellement en ce moment
+  # Dec 2026 -- quelle temperature la clim recoit reellement pour sa regulation
   - platform: template
-    name: "Source temperature effective"
+    name: "Temperature envoyee a la clim"
     id: temp_source_effective
     icon: "mdi:thermometer-check"
     update_interval: 10s
@@ -669,21 +670,21 @@ button:
 
 # Diagnostic interval
 interval:
-  # Dec 2026 -- transmet au moteur du bus la mesure de la sonde ESP et le choix de source.
+  # Dec 2026 -- sonde ESP : mesure transmise au moteur du bus (utilisee automatiquement
+  # quand la telecommande est absente) et temperature affichee selon le choix web.
   # Mesure ignoree si plus de 2 minutes sans lecture valide (sonde debranchee ou en panne).
   - interval: 10s
     then:
       - lambda: |-
           auto &hp = id(fujitsu_hp)->heat_pump;
-          auto idx = id(temp_source).active_index();
-          hp.setUseExternalTemp(idx.has_value() && *idx == 1);
+          hp.setUseExternalTemp(true);
           float t = id(sht_temperature).state;
           bool fresh = id(sht_last_ms) != 0 && (millis() - id(sht_last_ms)) < 120000;
-          if (fresh && !std::isnan(t) && t > 1.0f && t < 60.0f) {
-            hp.setExternalTemp((uint8_t) lroundf(t));
-          } else {
-            hp.setExternalTemp(0);
-          }
+          bool valid = fresh && !std::isnan(t) && t > 1.0f && t < 60.0f;
+          hp.setExternalTemp(valid ? (uint8_t) lroundf(t) : 0);
+          auto idx = id(temp_source).active_index();
+          bool show_probe = idx.has_value() && *idx == 1;
+          id(fujitsu_hp)->set_display_temp((show_probe && valid) ? roundf(t * 10.0f) / 10.0f : NAN);
 
   # 4A.11 -- lets a finished pulse experiment put the Thermo Sensor Experiment select back to Off.
   - interval: 500ms

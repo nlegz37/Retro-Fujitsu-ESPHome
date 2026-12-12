@@ -322,7 +322,9 @@ void FujitsuClimate::update_climate_state_() {
     updated = true;
   }
 
-  float new_current = static_cast<float>(local.controllerTemp);
+  // Dec 2026 -- temperature affichee : sonde ESP si choisie dans "Source temperature"
+  float new_current = std::isnan(this->display_temp_override_) ? static_cast<float>(local.controllerTemp)
+                                                               : this->display_temp_override_;
   if (new_current != this->current_temperature) {
     this->current_temperature = new_current;
     updated = true;
@@ -387,7 +389,7 @@ void FujitsuClimate::update_climate_state_() {
     }
   }
 
-  float new_room_temp = static_cast<float>(local.controllerTemp);
+  float new_room_temp = new_current;
   if (!this->corrected_sensors_initialized_ || new_room_temp != this->last_corrected_room_temp_) {
     this->last_corrected_room_temp_ = new_room_temp;
     if (this->corrected_room_temp_sensor_ != nullptr) {

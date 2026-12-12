@@ -30,11 +30,11 @@ Compiler et flasher : `py -3.12 -m esphome run retrofujitsu.yaml`
 | Climat : mode | `aircon16/climate/fujitsu_heat_pump/mode/state` | `aircon16/climate/fujitsu_heat_pump/mode/command` | `off`, `cool`, `heat`, `dry`, `fan_only`, `auto` ou `heat_cool` |
 | Climat : consigne | `aircon16/climate/fujitsu_heat_pump/target_temperature/state` | `aircon16/climate/fujitsu_heat_pump/target_temperature/command` | ex. `22` |
 | Climat : ventilation | `aircon16/climate/fujitsu_heat_pump/fan_mode/state` | `aircon16/climate/fujitsu_heat_pump/fan_mode/command` | `auto`, `low`, `medium`, `high` |
-| Température pièce | `aircon16/sensor/room_temp/state` | — | °C |
+| Température pièce (selon « Température affichée ») | `aircon16/sensor/room_temp/state` | — | °C |
 | Sonde SHT40 : température | `aircon16/sensor/sonde_temperature/state` | — | °C |
 | Sonde SHT40 : humidité | `aircon16/sensor/sonde_humidite/state` | — | % |
-| Source température (select) | `aircon16/select/source_temperature/state` | `aircon16/select/source_temperature/command` | `Telecommande`, `Sonde ESP (SHT40)` |
-| Source température effective | `aircon16/text_sensor/source_temperature_effective/state` | — | texte |
+| Température affichée (select) | `aircon16/select/temperature_affichee/state` | `aircon16/select/temperature_affichee/command` | `Telecommande`, `Sonde ESP (SHT40)` |
+| Température envoyée à la clim | `aircon16/text_sensor/temperature_envoyee_a_la_clim/state` | — | texte |
 | Consigne lue | `aircon16/sensor/setpoint/state` | — | °C |
 | État du bus | `aircon16/text_sensor/bus_status/state` | — | texte |
 | Bus actif | `aircon16/binary_sensor/bus_alive/state` | — | `ON` / `OFF` |
