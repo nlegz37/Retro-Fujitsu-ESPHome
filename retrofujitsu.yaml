@@ -34,11 +34,14 @@ substitutions:
   mqtt_user_default: "jeedom"
 
 esphome:
-  name: aircon
-  friendly_name: "Aircon"
+  # "aircon16" sert aussi de prefixe a tous les topics MQTT (aircon16/...) : ne pas le changer
+  # sans mettre a jour les equipements Jeedom qui l'utilisent.
+  # Version commerciale : ajouter "name_add_mac_suffix: true" pour un nom unique par module.
+  name: aircon16
+  friendly_name: "Aircon16"
   project:
     name: "james.retro-fujitsu"
-    version: "4A.13-rc1"
+    version: "4A.13-rc1-mqtt1"   # 9 dec 2026 : decouverte MQTT + select Mode + heure SNTP
   on_boot:
     priority: 600
     then:
@@ -297,6 +300,46 @@ number:
 # same climate make_call() path control() already gates behind "Aircon Control
 # Enabled".
 select:
+  # 9 dec 2026 -- mode de fonctionnement en select simple, en plus de l'entite climate :
+  # le plugin Jeedom MQTT Discovery et MQTT Manager gerent mieux un select qu'une entite
+  # climate complete. Meme chemin make_call() que Fan Speed, donc meme verrou "Aircon
+  # Control Enabled". "Auto" envoie le mode auto que l'unite declare supporter.
+  - platform: template
+    name: "Mode"
+    id: fujitsu_mode
+    icon: "mdi:hvac"
+    update_interval: 5s
+    options:
+      - "Off"
+      - "Auto"
+      - "Cool"
+      - "Heat"
+      - "Dry"
+      - "Fan Only"
+    lambda: |-
+      switch (id(fujitsu_hp).mode) {
+        case climate::CLIMATE_MODE_OFF: return std::string("Off");
+        case climate::CLIMATE_MODE_AUTO:
+        case climate::CLIMATE_MODE_HEAT_COOL: return std::string("Auto");
+        case climate::CLIMATE_MODE_COOL: return std::string("Cool");
+        case climate::CLIMATE_MODE_HEAT: return std::string("Heat");
+        case climate::CLIMATE_MODE_DRY: return std::string("Dry");
+        case climate::CLIMATE_MODE_FAN_ONLY: return std::string("Fan Only");
+        default: return {};
+      }
+    set_action:
+      - lambda: |-
+          climate::ClimateMode m = climate::CLIMATE_MODE_OFF;
+          if (x == "Auto") {
+            m = id(fujitsu_hp).get_traits().supports_mode(climate::CLIMATE_MODE_HEAT_COOL)
+                  ? climate::CLIMATE_MODE_HEAT_COOL : climate::CLIMATE_MODE_AUTO;
+          }
+          else if (x == "Cool") m = climate::CLIMATE_MODE_COOL;
+          else if (x == "Heat") m = climate::CLIMATE_MODE_HEAT;
+          else if (x == "Dry") m = climate::CLIMATE_MODE_DRY;
+          else if (x == "Fan Only") m = climate::CLIMATE_MODE_FAN_ONLY;
+          id(fujitsu_hp).make_call().set_mode(m).perform();
+
   - platform: template
     name: "Fan Speed"
     id: fujitsu_fan_speed
@@ -426,7 +469,7 @@ text_sensor:
     out_of_sync_since:
       name: "Out of Sync Since"
       id: out_of_sync_since
-      time_id: homeassistant_time
+      time_id: sntp_time
     # 4A.12 -- control-authority attribution (control-authority-attribution.md). Who made
     # the last state change: "HA" | "Human" | "Boot", plus what changed. Not diagnostic.
     last_change_source:
@@ -588,17 +631,49 @@ interval:
             - 'heap_caps_get_free_size(MALLOC_CAP_INTERNAL)'
 
 # Time
+# 9 dec 2026 : heure par Internet (SNTP) au lieu de Home Assistant. Avec Jeedom seul,
+# l'API Home Assistant n'est jamais connectee : l'ancienne source ne donnait jamais
+# l'heure et "Out of Sync Since" restait vide.
 time:
-  - platform: homeassistant
-    id: homeassistant_time
+  - platform: sntp
+    id: sntp_time
+    timezone: Europe/Paris
 
 
-  # Support Jeedom
+# Support Jeedom / Home Assistant par MQTT
+# Decouverte automatique au format Home Assistant : a chaque connexion, le module publie
+# un message "homeassistant/<type>/.../config" par entite (retenu par le broker).
+# Home Assistant (integration MQTT) et le plugin Jeedom "MQTT Discovery" creent alors
+# l'appareil et ses commandes tout seuls. Detail des topics : MQTT.md.
+# Si Home Assistant utilise aussi l'API native (bloc api: ci-dessus), desactiver l'une
+# des deux integrations cote HA pour eviter les entites en double.
 mqtt:
   id: mqtt_client
   broker: ${mqtt_broker_default}
   username: ${mqtt_user_default}
   password: !secret mqtt_password
+
+  # Prefixe de tous les topics d'etat et de commande (aircon16/climate/..., aircon16/sensor/...)
+  topic_prefix: aircon16
+
+  # Decouverte automatique
+  discovery: true                          # publie les messages de configuration
+  discovery_retain: true                   # gardes par le broker apres redemarrage
+  discovery_prefix: homeassistant          # prefixe lu par HA et MQTT Discovery
+  discovery_unique_id_generator: mac       # unique_id stables, bases sur l'adresse MAC
+  discovery_object_id_generator: device_name  # entites nommees aircon16_xxx
+
+  # Disponibilite : "online" a la connexion, "offline" publie par le broker si le module
+  # disparait -> l'equipement passe hors ligne dans Jeedom / Home Assistant.
+  birth_message:
+    topic: aircon16/status
+    payload: online
+    retain: true
+  will_message:
+    topic: aircon16/status
+    payload: offline
+    retain: true
+
   # Pas de redemarrage automatique si le broker est injoignable (reglages en cours de
   # saisie, Jeedom arrete...) : la clim et la page web continuent de fonctionner.
   reboot_timeout: 0s
