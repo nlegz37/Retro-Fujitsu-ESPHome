@@ -181,6 +181,11 @@ class FujiHeatPump {
   // main/API thread, read from the bus task -- a plain volatile bool is enough.
   volatile bool thermoWriteTest = false;
 
+  // Dec 2026 -- sonde d'ambiance de l'ESP (voir setExternalTemp)
+  volatile uint8_t externalTemp = 0;
+  volatile bool useExternalTemp = false;
+  volatile bool externalTempInUse = false;
+
   // 17 Oct 2026 (4A.11) -- EXPERIMENTAL Thermo Sensor write experiments (default off, never
   // restored). The 4A.10 live test showed thermoWriteTest (|= 0x08 on updateMagic) turns the
   // icon OFF (one-shot, ~1.3 s) but cannot turn it ON. These probe other values of the
@@ -264,6 +269,15 @@ class FujiHeatPump {
   // on the wired controller (controller's own sensor in use) -- validated by one
   // passive button test on 3 Oct 2026 (two presses, two transitions, right direction).
   bool getToUsThermoBit() { return (lastToUsFrame[5] & 0x80) != 0; }
+  // Dec 2026 -- choix de la sonde d'ambiance envoyee a la clim quand l'ESP lui repond
+  // directement (telecommande murale absente). externalTemp en degres entiers, 0 = aucune
+  // mesure valide. Quand la telecommande est branchee, c'est elle qui fournit sa propre
+  // temperature a la clim : le reglage n'a alors pas d'effet.
+  void setExternalTemp(uint8_t t) { externalTemp = t; }
+  void setUseExternalTemp(bool v) { useExternalTemp = v; }
+  // true si la temperature de la sonde ESP est reellement envoyee a la clim en ce moment
+  bool isExternalTempInUse() { return externalTempInUse; }
+  bool isRemoteAlive();
   void setThermoWriteTest(bool v) { thermoWriteTest = v; }
   bool getThermoWriteTest() { return thermoWriteTest; }
   void setThermoExperiment(uint8_t mode, uint8_t value, uint8_t pulse) {

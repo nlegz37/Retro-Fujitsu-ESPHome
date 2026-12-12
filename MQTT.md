@@ -33,6 +33,8 @@ Compiler et flasher : `py -3.12 -m esphome run retrofujitsu.yaml`
 | Température pièce | `aircon16/sensor/room_temp/state` | — | °C |
 | Sonde SHT40 : température | `aircon16/sensor/sonde_temperature/state` | — | °C |
 | Sonde SHT40 : humidité | `aircon16/sensor/sonde_humidite/state` | — | % |
+| Source température (select) | `aircon16/select/source_temperature/state` | `aircon16/select/source_temperature/command` | `Telecommande`, `Sonde ESP (SHT40)` |
+| Source température effective | `aircon16/text_sensor/source_temperature_effective/state` | — | texte |
 | Consigne lue | `aircon16/sensor/setpoint/state` | — | °C |
 | État du bus | `aircon16/text_sensor/bus_status/state` | — | texte |
 | Bus actif | `aircon16/binary_sensor/bus_alive/state` | — | `ON` / `OFF` |

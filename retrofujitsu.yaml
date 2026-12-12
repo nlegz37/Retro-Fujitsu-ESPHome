@@ -232,6 +232,8 @@ sensor:
       accuracy_decimals: 1
       filters:
         - offset: 0.0   # correction eventuelle apres comparaison avec un thermometre
+      on_value:
+        - lambda: 'id(sht_last_ms) = millis();'
     humidity:
       name: "Sonde humidite"
       id: sht_humidity
@@ -324,6 +326,23 @@ number:
 # same climate make_call() path control() already gates behind "Aircon Control
 # Enabled".
 select:
+  # Dec 2026 -- sonde d'ambiance envoyee a la clim quand l'ESP lui repond directement
+  # (telecommande murale debranchee). Tant que la telecommande est branchee, c'est elle
+  # qui fournit sa temperature a la clim et ce choix n'a pas d'effet (voir "Source
+  # temperature effective"). Repli automatique sur la derniere valeur de la telecommande
+  # si la sonde ne repond plus depuis 2 minutes.
+  - platform: template
+    name: "Source temperature"
+    id: temp_source
+    icon: "mdi:thermometer-lines"
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options:
+      - "Telecommande"
+      - "Sonde ESP (SHT40)"
+    initial_option: "Telecommande"
+
   # 9 dec 2026 -- mode de fonctionnement en select simple, en plus de l'entite climate :
   # le plugin Jeedom MQTT Discovery et MQTT Manager gerent mieux un select qu'une entite
   # climate complete. Meme chemin make_call() que Fan Speed, donc meme verrou "Aircon
@@ -422,6 +441,18 @@ select:
 
 # Text sensors
 text_sensor:
+  # Dec 2026 -- quelle temperature la clim recoit reellement en ce moment
+  - platform: template
+    name: "Source temperature effective"
+    id: temp_source_effective
+    icon: "mdi:thermometer-check"
+    update_interval: 10s
+    lambda: |-
+      auto &hp = id(fujitsu_hp)->heat_pump;
+      if (hp.isExternalTempInUse()) return std::string("Sonde ESP (SHT40)");
+      if (hp.isRemoteAlive()) return std::string("Telecommande");
+      return std::string("Derniere valeur de la telecommande");
+
   - platform: wifi_info
     ip_address:
       name: "IP Address"
@@ -638,6 +669,22 @@ button:
 
 # Diagnostic interval
 interval:
+  # Dec 2026 -- transmet au moteur du bus la mesure de la sonde ESP et le choix de source.
+  # Mesure ignoree si plus de 2 minutes sans lecture valide (sonde debranchee ou en panne).
+  - interval: 10s
+    then:
+      - lambda: |-
+          auto &hp = id(fujitsu_hp)->heat_pump;
+          auto idx = id(temp_source).active_index();
+          hp.setUseExternalTemp(idx.has_value() && *idx == 1);
+          float t = id(sht_temperature).state;
+          bool fresh = id(sht_last_ms) != 0 && (millis() - id(sht_last_ms)) < 120000;
+          if (fresh && !std::isnan(t) && t > 1.0f && t < 60.0f) {
+            hp.setExternalTemp((uint8_t) lroundf(t));
+          } else {
+            hp.setExternalTemp(0);
+          }
+
   # 4A.11 -- lets a finished pulse experiment put the Thermo Sensor Experiment select back to Off.
   - interval: 500ms
     then:
@@ -705,6 +752,10 @@ mqtt:
 # Reglages MQTT modifiables depuis la page web, memorises en flash.
 # Vides = valeurs par defaut ci-dessus (substitutions + secrets.yaml).
 globals:
+  - id: sht_last_ms
+    type: uint32_t
+    restore_value: false
+    initial_value: '0'
   - id: cfg_mqtt_host
     type: std::string
     restore_value: true
