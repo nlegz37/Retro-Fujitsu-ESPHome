@@ -31,6 +31,8 @@ Compiler et flasher : `py -3.12 -m esphome run retrofujitsu.yaml`
 | Climat : consigne | `aircon16/climate/fujitsu_heat_pump/target_temperature/state` | `aircon16/climate/fujitsu_heat_pump/target_temperature/command` | ex. `22` |
 | Climat : ventilation | `aircon16/climate/fujitsu_heat_pump/fan_mode/state` | `aircon16/climate/fujitsu_heat_pump/fan_mode/command` | `auto`, `low`, `medium`, `high` |
 | Température pièce | `aircon16/sensor/room_temp/state` | — | °C |
+| Sonde SHT40 : température | `aircon16/sensor/sonde_temperature/state` | — | °C |
+| Sonde SHT40 : humidité | `aircon16/sensor/sonde_humidite/state` | — | % |
 | Consigne lue | `aircon16/sensor/setpoint/state` | — | °C |
 | État du bus | `aircon16/text_sensor/bus_status/state` | — | texte |
 | Bus actif | `aircon16/binary_sensor/bus_alive/state` | — | `ON` / `OFF` |

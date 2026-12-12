@@ -227,14 +227,14 @@ sensor:
     address: 0x44
     update_interval: 30s
     temperature:
-      name: "Temperature piece"
-      id: room_temp
+      name: "Sonde temperature"
+      id: sht_temperature
       accuracy_decimals: 1
       filters:
         - offset: 0.0   # correction eventuelle apres comparaison avec un thermometre
     humidity:
-      name: "Humidite piece"
-      id: room_humidity
+      name: "Sonde humidite"
+      id: sht_humidity
       accuracy_decimals: 0
 
   - platform: wifi_signal
