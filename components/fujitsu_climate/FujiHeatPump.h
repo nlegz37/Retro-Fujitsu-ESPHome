@@ -278,6 +278,8 @@ class FujiHeatPump {
   // true si la temperature de la sonde ESP est reellement envoyee a la clim en ce moment
   bool isExternalTempInUse() { return externalTempInUse; }
   bool isRemoteAlive();
+  // Derniere temperature mesuree par la telecommande murale (degres entiers, 0 = jamais recue)
+  uint8_t getRemoteTemp();
   void setThermoWriteTest(bool v) { thermoWriteTest = v; }
   bool getThermoWriteTest() { return thermoWriteTest; }
   void setThermoExperiment(uint8_t mode, uint8_t value, uint8_t pulse) {

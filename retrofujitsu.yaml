@@ -223,6 +223,23 @@ i2c:
 sensor:
   # Sonde d'ambiance SHT40 (adresse 0x44). Placer le capteur loin de l'ESP32 et
   # de l'alimentation, sinon la mesure est faussee par leur chaleur.
+  # Dec 2026 -- temperature mesuree par la telecommande murale, toujours publiee (independamment
+  # du choix "Temperature affichee"). Indisponible si la telecommande est absente depuis plus
+  # de 5 s : on ne republie pas une valeur figee.
+  - platform: template
+    name: "Temperature telecommande"
+    id: remote_temperature
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      auto &hp = id(fujitsu_hp)->heat_pump;
+      uint8_t t = hp.getRemoteTemp();
+      if (t == 0 || !hp.isRemoteAlive()) return NAN;
+      return (float) t;
+
   - platform: sht4x
     address: 0x44
     update_interval: 30s
