@@ -31,6 +31,7 @@ Compiler et flasher : `py -3.12 -m esphome run retrofujitsu.yaml`
 | Climat : consigne | `aircon16/climate/fujitsu_heat_pump/target_temperature/state` | `aircon16/climate/fujitsu_heat_pump/target_temperature/command` | ex. `22` |
 | Climat : ventilation | `aircon16/climate/fujitsu_heat_pump/fan_mode/state` | `aircon16/climate/fujitsu_heat_pump/fan_mode/command` | `auto`, `low`, `medium`, `high` |
 | Température pièce (selon « Température affichée ») | `aircon16/sensor/room_temp/state` | — | °C |
+| Température télécommande | `aircon16/sensor/temperature_telecommande/state` | — | °C |
 | Sonde SHT40 : température | `aircon16/sensor/sonde_temperature/state` | — | °C |
 | Sonde SHT40 : humidité | `aircon16/sensor/sonde_humidite/state` | — | % |
 | Température affichée (select) | `aircon16/select/temperature_affichee/state` | `aircon16/select/temperature_affichee/command` | `Telecommande`, `Sonde ESP (SHT40)` |

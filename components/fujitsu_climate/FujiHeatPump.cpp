@@ -468,6 +468,8 @@ byte FujiHeatPump::getSwingMode() { return currentState.swingMode; }
 byte FujiHeatPump::getSwingStep() { return currentState.swingStep; }
 byte FujiHeatPump::getControllerTemp() { return currentState.controllerTemp; }
 
+uint8_t FujiHeatPump::getRemoteTemp() { return g_lastRemoteTemp; }
+
 bool FujiHeatPump::isRemoteAlive() {
   return g_lastSecondaryHeardMs != 0 && (millis() - g_lastSecondaryHeardMs) < kSecondaryTimeoutMs;
 }
