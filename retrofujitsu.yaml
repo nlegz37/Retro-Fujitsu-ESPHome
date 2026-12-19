@@ -33,6 +33,10 @@ substitutions:
   mqtt_broker_default: "192.168.2.11"
   mqtt_user_default: "jeedom"
 
+# Ecran tactile (voir ecran.yaml). Commenter la ligne "ecran:" pour fonctionner sans ecran.
+packages:
+  ecran: !include ecran.yaml
+
 esphome:
   # "aircon16" sert aussi de prefixe a tous les topics MQTT (aircon16/...) : ne pas le changer
   # sans mettre a jour les equipements Jeedom qui l'utilisent.
