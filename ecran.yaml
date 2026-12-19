@@ -14,7 +14,8 @@
 #     appui, le premier appui choisit OFF. Le mode est applique 2 s apres le
 #     dernier appui.
 #   - icone eco : bascule le mode economie (estompee quand inactif)
-#   - bouton minuterie : arret automatique apres 1, 2, 4 ou 8 h ; appui long = annuler
+#   - bouton minuterie : affiche 2h au repos ; appuis = 2 h, 4 h, 8 h, 1 h puis
+#     arret de la minuterie ; compte a rebours (ex. 1H58) ; appui long = annuler
 #   - bouton PROG : page de programmation (a definir)
 # L'ecran s'eteint apres 60 s sans toucher et se rallume au premier toucher.
 # Pour desactiver l'ecran : commenter la ligne "ecran: !include ecran.yaml"
@@ -84,8 +85,8 @@ font:
       type: gfonts
       family: Montserrat
       weight: 700
-    id: montserrat_30b
-    size: 30
+    id: montserrat_24b
+    size: 24
     bpp: 4
     glyphs: "ABCDEFGHIJKLMNOPQRSTUVWXYZ-"
   - file:
@@ -201,12 +202,12 @@ script:
       - lvgl.label.update:
           id: lbl_minuterie
           text: !lambda |-
-            if (id(ui_timer_end) == 0) return std::string("--");
+            if (id(ui_timer_end) == 0) return std::string("2h");
             int32_t reste = (int32_t) (id(ui_timer_end) - millis());
             if (reste < 0) reste = 0;
-            uint32_t min = (uint32_t) reste / 60000UL + 1;
+            uint32_t min = ((uint32_t) reste + 59999UL) / 60000UL;   // minutes restantes, arrondi superieur
             char buf[16];
-            snprintf(buf, sizeof(buf), "%uh%02u", (unsigned) (min / 60), (unsigned) (min % 60));
+            snprintf(buf, sizeof(buf), "%uH%02u", (unsigned) (min / 60), (unsigned) (min % 60));
             return std::string(buf);
       - lvgl.label.update:
           id: lbl_date
@@ -395,7 +396,7 @@ lvgl:
             width: 100
             height: 40
             bg_color: 0x070E1B
-            text_font: montserrat_30b
+            text_font: montserrat_24b
             widgets:
               - label:
                   id: lbl_mode
@@ -440,10 +441,11 @@ lvgl:
               - label:
                   id: lbl_minuterie
                   align: CENTER
-                  text: "--"
+                  text: "2h"
             on_click:
               - lambda: |-
-                  static const uint8_t heures[] = {0, 1, 2, 4, 8};
+                  // Inactive -> 2 h -> 4 h -> 8 h -> 1 h -> inactive
+                  static const uint8_t heures[] = {0, 2, 4, 8, 1};
                   id(ui_timer_idx) = (id(ui_timer_idx) + 1) % 5;
                   uint8_t h = heures[id(ui_timer_idx)];
                   id(ui_timer_end) = h ? (millis() + (uint32_t) h * 3600000UL) : 0;
