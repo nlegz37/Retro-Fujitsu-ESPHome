@@ -7,7 +7,15 @@
 #   TP_RST  -> D26   TP_IRQ  -> D27
 #   VCC -> 3V3, GND -> GND
 #
-# Premiere version : temperature ambiante, consigne avec boutons - / +, mode.
+# Interface dessinee avec ESPHome LVGL UI Designer (espboards.dev), cablee ici :
+#   - arc + grand texte : temperature ambiante (choix "Temperature affichee")
+#   - petit texte sous l'arc : consigne, boutons - / + (16 a 30 degres)
+#   - bouton central : mode. Appuis successifs = mode suivant ; apres 5 s sans
+#     appui, le premier appui choisit OFF. Le mode est applique 2 s apres le
+#     dernier appui.
+#   - icone eco : bascule le mode economie (estompee quand inactif)
+#   - bouton minuterie : arret automatique apres 1, 2, 4 ou 8 h ; appui long = annuler
+#   - bouton PROG : page de programmation (a definir)
 # L'ecran s'eteint apres 60 s sans toucher et se rallume au premier toucher.
 # Pour desactiver l'ecran : commenter la ligne "ecran: !include ecran.yaml"
 # dans retrofujitsu.yaml.
@@ -69,6 +77,160 @@ touchscreen:
             - lvgl.widget.redraw:
             - light.turn_on: ecran_bl
 
+
+# --- Polices (telechargees depuis Google Fonts a la compilation) ---
+font:
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 700
+    id: montserrat_30b
+    size: 30
+    bpp: 4
+    glyphs: "ABCDEFGHIJKLMNOPQRSTUVWXYZ-"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 700
+    id: montserrat_40b
+    size: 40
+    bpp: 4
+    glyphs: "0123456789.,- °C"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 700
+    id: montserrat_60b
+    size: 60
+    bpp: 4
+    glyphs: "+-"
+
+# --- Icone eco (telechargee depuis icons8 a la compilation) ---
+image:
+  - file: "https://img.icons8.com/pulsar-gradient/48/eco-label.png"
+    id: img_eco_label
+    resize: 50x50
+    type: RGB565
+    transparency: alpha_channel
+
+globals:
+  # Selection du mode au bouton central
+  - id: ui_mode_idx
+    type: int
+    initial_value: '0'
+  - id: ui_mode_last_tap
+    type: uint32_t
+    initial_value: '0'
+  - id: ui_mode_pending
+    type: bool
+    initial_value: 'false'
+  # Minuterie d'arret : index dans {0, 1, 2, 4, 8} heures, et echeance (millis, 0 = aucune)
+  - id: ui_timer_idx
+    type: int
+    initial_value: '0'
+  - id: ui_timer_end
+    type: uint32_t
+    initial_value: '0'
+
+script:
+  # Applique le mode choisi 2 s apres le dernier appui sur le bouton central
+  - id: ui_apply_mode
+    mode: restart
+    then:
+      - delay: 2s
+      - lambda: |-
+          climate::ClimateMode m = climate::CLIMATE_MODE_OFF;
+          switch (id(ui_mode_idx)) {
+            case 1: m = climate::CLIMATE_MODE_HEAT; break;
+            case 2: m = climate::CLIMATE_MODE_COOL; break;
+            case 3: m = climate::CLIMATE_MODE_DRY; break;
+            case 4: m = climate::CLIMATE_MODE_FAN_ONLY; break;
+            case 5:
+              m = id(fujitsu_hp).get_traits().supports_mode(climate::CLIMATE_MODE_HEAT_COOL)
+                    ? climate::CLIMATE_MODE_HEAT_COOL : climate::CLIMATE_MODE_AUTO;
+              break;
+            default: m = climate::CLIMATE_MODE_OFF;
+          }
+          id(fujitsu_hp).make_call().set_mode(m).perform();
+          id(ui_mode_pending) = false;
+
+  # Met a jour tous les textes et indicateurs de l'ecran
+  - id: ui_refresh
+    mode: queued
+    then:
+      - lvgl.label.update:
+          id: lbl_ambiance
+          text: !lambda |-
+            float t = id(corrected_room_temp).state;
+            if (std::isnan(t)) return std::string("--");
+            char buf[16];
+            snprintf(buf, sizeof(buf), "%.1f \u00b0C", t);
+            return std::string(buf);
+      - lvgl.arc.update:
+          id: arc_ambiance
+          value: !lambda |-
+            float t = id(corrected_room_temp).state;
+            if (std::isnan(t)) return 10;
+            return (int) std::max(10.0f, std::min(30.0f, roundf(t)));
+      - lvgl.label.update:
+          id: lbl_consigne
+          text: !lambda |-
+            float t = id(fujitsu_hp).target_temperature;
+            if (std::isnan(t)) return std::string("--");
+            char buf[16];
+            snprintf(buf, sizeof(buf), "%.0f \u00b0C", t);
+            return std::string(buf);
+      - lvgl.label.update:
+          id: lbl_mode
+          text: !lambda |-
+            static const char *const noms[] = {"OFF", "CHAUD", "FROID", "DESHU", "VENTIL", "AUTO"};
+            if (id(ui_mode_pending)) return std::string(noms[id(ui_mode_idx)]);
+            switch (id(fujitsu_hp).mode) {
+              case climate::CLIMATE_MODE_OFF: return std::string("OFF");
+              case climate::CLIMATE_MODE_HEAT: return std::string("CHAUD");
+              case climate::CLIMATE_MODE_COOL: return std::string("FROID");
+              case climate::CLIMATE_MODE_DRY: return std::string("DESHU");
+              case climate::CLIMATE_MODE_FAN_ONLY: return std::string("VENTIL");
+              case climate::CLIMATE_MODE_AUTO:
+              case climate::CLIMATE_MODE_HEAT_COOL: return std::string("AUTO");
+              default: return std::string("--");
+            }
+      - lvgl.widget.update:
+          id: img_eco
+          opa: !lambda 'return id(fujitsu_economy_mode).state ? 1.0f : 0.3f;'
+      - lvgl.label.update:
+          id: lbl_minuterie
+          text: !lambda |-
+            if (id(ui_timer_end) == 0) return std::string("--");
+            int32_t reste = (int32_t) (id(ui_timer_end) - millis());
+            if (reste < 0) reste = 0;
+            uint32_t min = (uint32_t) reste / 60000UL + 1;
+            char buf[16];
+            snprintf(buf, sizeof(buf), "%uh%02u", (unsigned) (min / 60), (unsigned) (min % 60));
+            return std::string(buf);
+      - lvgl.label.update:
+          id: lbl_date
+          text: !lambda |-
+            auto now = id(sntp_time).now();
+            if (!now.is_valid()) return std::string("--");
+            return now.strftime("%d/%m/%Y %H:%M");
+
+interval:
+  - interval: 2s
+    then:
+      # Minuterie d'arret echue : on coupe la clim
+      - if:
+          condition:
+            lambda: 'return id(ui_timer_end) != 0 && (int32_t) (millis() - id(ui_timer_end)) >= 0;'
+          then:
+            - lambda: |-
+                id(ui_timer_end) = 0;
+                id(ui_timer_idx) = 0;
+            - climate.control:
+                id: fujitsu_hp
+                mode: "OFF"
+      - script.execute: ui_refresh
+
 lvgl:
   displays:
     - ecran
@@ -76,50 +238,111 @@ lvgl:
     - tactile
   buffer_size: 25%
   color_depth: 16
-  bg_color: 0x000000
-  text_color: 0xFFFFFF
   on_idle:
     - timeout: 60s
       then:
+        - lvgl.page.show: page_principale
         - light.turn_off: ecran_bl
         - lvgl.pause:
   pages:
+    # ---------------------------------------------------------------- page principale
     - id: page_principale
-      bg_color: 0x000000
+      bg_color: 0x111827
+      pad_all: 0
+      scrollbar_mode: "OFF"
       widgets:
-        - label:
-            align: TOP_MID
-            y: 18
-            text: "Ambiance"
-            text_font: montserrat_16
-            text_color: 0x9E9E9E
-        - label:
-            id: lbl_ambiance
-            align: TOP_MID
-            y: 42
-            text: "--"
-            text_font: montserrat_48
+        - obj:
+            id: fg_card
+            x: 0
+            y: -45
+            width: 220
+            height: 180
+            align: CENTER
+            bg_color: 0x070E1B
+            bg_opa: 95%
+            border_width: 1
+            border_color: 0x162038
+            border_opa: 20%
+            radius: 16
+            shadow_width: 0
+            scrollbar_mode: "OFF"
+            pad_all: 0
+            widgets:
+              # Temperature ambiante (arc 10 a 30 degres)
+              - arc:
+                  id: arc_ambiance
+                  x: 23
+                  y: 9
+                  width: 176
+                  height: 172
+                  value: 20
+                  min_value: 10
+                  max_value: 30
+                  adjustable: false
+                  start_angle: 135
+                  end_angle: 45
+                  arc_color: 0x10B981
+                  arc_width: 22
+                  arc_opa: 20%
+                  arc_rounded: true
+                  indicator:
+                    arc_color: 0x10B981
+                    arc_width: 10
+                    arc_opa: 100%
+                    arc_rounded: true
+                  knob:
+                    bg_opa: 0%
+                    border_width: 0
+                  bg_opa: 0%
+                  border_width: 0
+              - label:
+                  id: lbl_ambiance
+                  x: 0
+                  y: 0
+                  width: 203
+                  height: 52
+                  align: CENTER
+                  text: "--"
+                  text_color: 0xF1F5F9
+                  text_align: CENTER
+                  long_mode: CLIP
+                  text_font: montserrat_40b
+              # Mode economie : appui = bascule
+              - image:
+                  id: img_eco
+                  x: 176
+                  y: -5
+                  width: 50
+                  height: 50
+                  src: img_eco_label
+                  clickable: true
+                  opa: 30%
+                  on_click:
+                    - switch.toggle: fujitsu_economy_mode
+              # Consigne
+              - label:
+                  id: lbl_consigne
+                  x: 85
+                  y: 130
+                  width: 51
+                  text: "--"
+                  text_color: 0xFFFFFF
+                  text_align: CENTER
 
-        - label:
-            align: TOP_MID
-            y: 120
-            text: "Consigne"
-            text_font: montserrat_16
-            text_color: 0x9E9E9E
+        # Consigne - 1
         - button:
             id: btn_moins
-            align: TOP_LEFT
-            x: 16
-            y: 146
-            width: 56
-            height: 56
-            radius: 28
-            bg_color: 0x2B2B2B
+            x: 10
+            y: 185
+            width: 50
+            height: 50
+            bg_color: 0x1F0ED8
+            bg_grad_dir: VER
+            text_font: montserrat_60b
             widgets:
               - label:
                   align: CENTER
                   text: "-"
-                  text_font: montserrat_28
             on_click:
               - if:
                   condition:
@@ -128,27 +351,21 @@ lvgl:
                     - climate.control:
                         id: fujitsu_hp
                         target_temperature: !lambda 'return std::max(16.0f, id(fujitsu_hp).target_temperature - 1.0f);'
-        - label:
-            id: lbl_consigne
-            align: TOP_MID
-            y: 152
-            text: "--"
-            text_font: montserrat_36
-            text_color: 0xFFB74D
+
+        # Consigne + 1
         - button:
             id: btn_plus
-            align: TOP_RIGHT
-            x: -16
-            y: 146
-            width: 56
-            height: 56
-            radius: 28
-            bg_color: 0x2B2B2B
+            x: 180
+            y: 185
+            width: 50
+            height: 50
+            bg_color: 0xC90848
+            bg_grad_dir: VER
+            text_font: montserrat_60b
             widgets:
               - label:
                   align: CENTER
                   text: "+"
-                  text_font: montserrat_28
             on_click:
               - if:
                   condition:
@@ -158,43 +375,110 @@ lvgl:
                         id: fujitsu_hp
                         target_temperature: !lambda 'return std::min(30.0f, id(fujitsu_hp).target_temperature + 1.0f);'
 
+        # Date et heure
         - label:
-            id: lbl_mode
-            align: BOTTOM_MID
-            y: -24
+            id: lbl_date
+            x: 66
+            y: 250
+            width: 109
+            height: 20
             text: "--"
-            text_font: montserrat_20
+            text_color: 0xFFFFFF
+            text_align: CENTER
+            text_font: montserrat_12
 
-interval:
-  # Rafraichissement de l'affichage
-  - interval: 2s
-    then:
-      - lvgl.label.update:
-          id: lbl_ambiance
-          text: !lambda |-
-            float t = id(corrected_room_temp).state;
-            if (std::isnan(t)) return std::string("--");
-            char buf[16];
-            snprintf(buf, sizeof(buf), "%.1f\u00b0", t);
-            return std::string(buf);
-      - lvgl.label.update:
-          id: lbl_consigne
-          text: !lambda |-
-            float t = id(fujitsu_hp).target_temperature;
-            if (std::isnan(t)) return std::string("--");
-            char buf[16];
-            snprintf(buf, sizeof(buf), "%.0f\u00b0", t);
-            return std::string(buf);
-      - lvgl.label.update:
-          id: lbl_mode
-          text: !lambda |-
-            switch (id(fujitsu_hp).mode) {
-              case climate::CLIMATE_MODE_OFF: return std::string("Arret");
-              case climate::CLIMATE_MODE_HEAT: return std::string("Chauffage");
-              case climate::CLIMATE_MODE_COOL: return std::string("Froid");
-              case climate::CLIMATE_MODE_DRY: return std::string("Deshumidification");
-              case climate::CLIMATE_MODE_FAN_ONLY: return std::string("Ventilation");
-              case climate::CLIMATE_MODE_AUTO:
-              case climate::CLIMATE_MODE_HEAT_COOL: return std::string("Auto");
-              default: return std::string("--");
-            }
+        # Mode : appuis successifs ; apres 5 s sans appui, le premier appui choisit OFF
+        - button:
+            id: btn_mode
+            x: 70
+            y: 190
+            width: 100
+            height: 40
+            bg_color: 0x070E1B
+            text_font: montserrat_30b
+            widgets:
+              - label:
+                  id: lbl_mode
+                  align: CENTER
+                  text: "--"
+                  text_color: 0xE11469
+            on_click:
+              - lambda: |-
+                  uint32_t now = millis();
+                  if (!id(ui_mode_pending) && (id(ui_mode_last_tap) == 0 || now - id(ui_mode_last_tap) > 5000)) {
+                    id(ui_mode_idx) = 0;   // premier appui apres 5 s : OFF
+                  } else {
+                    id(ui_mode_idx) = (id(ui_mode_idx) + 1) % 6;
+                  }
+                  id(ui_mode_last_tap) = now;
+                  id(ui_mode_pending) = true;
+              - script.execute: ui_apply_mode
+              - script.execute: ui_refresh
+
+        # Programmation (page a definir)
+        - button:
+            id: btn_prog
+            x: 180
+            y: 245
+            width: 50
+            height: 25
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "PROG"
+            on_click:
+              - lvgl.page.show: page_prog
+
+        # Minuterie d'arret : 1, 2, 4, 8 h ; appui long = annuler
+        - button:
+            id: btn_minuterie
+            x: 10
+            y: 245
+            width: 50
+            height: 25
+            widgets:
+              - label:
+                  id: lbl_minuterie
+                  align: CENTER
+                  text: "--"
+            on_click:
+              - lambda: |-
+                  static const uint8_t heures[] = {0, 1, 2, 4, 8};
+                  id(ui_timer_idx) = (id(ui_timer_idx) + 1) % 5;
+                  uint8_t h = heures[id(ui_timer_idx)];
+                  id(ui_timer_end) = h ? (millis() + (uint32_t) h * 3600000UL) : 0;
+                  if (id(ui_timer_end) == 0 && h) id(ui_timer_end) = 1;
+              - script.execute: ui_refresh
+            on_long_press:
+              - lambda: |-
+                  id(ui_timer_idx) = 0;
+                  id(ui_timer_end) = 0;
+              - script.execute: ui_refresh
+
+    # ---------------------------------------------------------------- page programmation
+    - id: page_prog
+      bg_color: 0x111827
+      pad_all: 0
+      scrollbar_mode: "OFF"
+      widgets:
+        - label:
+            align: TOP_MID
+            y: 30
+            text: "Programmation"
+            text_font: montserrat_20
+            text_color: 0xF1F5F9
+        - label:
+            align: CENTER
+            text: "A definir"
+            text_color: 0x9E9E9E
+        - button:
+            align: BOTTOM_MID
+            y: -20
+            width: 120
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Retour"
+            on_click:
+              - lvgl.page.show: page_principale
