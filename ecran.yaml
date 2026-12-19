@@ -14,8 +14,9 @@
 #     appui, le premier appui choisit OFF (ou CHAUD si deja a l'arret). Le mode est applique 2 s apres le
 #     dernier appui.
 #   - icone eco : bascule le mode economie (estompee quand inactif)
-#   - bouton minuterie : affiche 2h au repos ; appuis = 2 h, 4 h, 8 h, 1 h puis
-#     arret de la minuterie ; compte a rebours (ex. 1H58) ; appui long = annuler
+#   - bouton minuterie : affiche TIMER au repos ; appuis = 2 h, 4 h, 8 h, 1 h puis
+#     arret de la minuterie ; compte a rebours (ex. 1H58) ; appui long = annuler ;
+#     remise a zero a chaque changement de mode ou extinction
 #   - bouton PROG : page de programmation (a definir)
 # L'ecran s'eteint apres 60 s sans toucher et se rallume au premier toucher.
 # Pour desactiver l'ecran : commenter la ligne "ecran: !include ecran.yaml"
@@ -93,8 +94,8 @@ font:
       type: gfonts
       family: Montserrat
       weight: 700
-    id: montserrat_40b
-    size: 40
+    id: montserrat_36b
+    size: 36
     bpp: 4
     glyphs: "0123456789.,- °C"
   - file:
@@ -132,6 +133,11 @@ globals:
   - id: ui_timer_end
     type: uint32_t
     initial_value: '0'
+  # Dernier mode connu de la clim (-1 = pas encore lu), pour remettre la minuterie
+  # a zero a chaque changement de mode ou extinction
+  - id: ui_last_mode
+    type: int
+    initial_value: '-1'
 
 script:
   # Applique le mode choisi 2 s apres le dernier appui sur le bouton central
@@ -202,7 +208,7 @@ script:
       - lvgl.label.update:
           id: lbl_minuterie
           text: !lambda |-
-            if (id(ui_timer_end) == 0) return std::string("2h");
+            if (id(ui_timer_end) == 0) return std::string("TIMER");
             int32_t reste = (int32_t) (id(ui_timer_end) - millis());
             if (reste < 0) reste = 0;
             uint32_t min = ((uint32_t) reste + 59999UL) / 60000UL;   // minutes restantes, arrondi superieur
@@ -230,6 +236,14 @@ interval:
             - climate.control:
                 id: fujitsu_hp
                 mode: "OFF"
+      # Changement de mode ou extinction (ecran, telecommande ou Jeedom) : minuterie annulee
+      - lambda: |-
+          int m = (int) id(fujitsu_hp).mode;
+          if (id(ui_last_mode) != -1 && m != id(ui_last_mode)) {
+            id(ui_timer_end) = 0;
+            id(ui_timer_idx) = 0;
+          }
+          id(ui_last_mode) = m;
       - script.execute: ui_refresh
 
 lvgl:
@@ -307,7 +321,7 @@ lvgl:
                   text_color: 0xF1F5F9
                   text_align: CENTER
                   long_mode: CLIP
-                  text_font: montserrat_40b
+                  text_font: montserrat_36b
               # Mode economie : appui = bascule
               - image:
                   id: img_eco
@@ -329,6 +343,7 @@ lvgl:
                   text: "--"
                   text_color: 0xFFFFFF
                   text_align: CENTER
+                  text_font: montserrat_20
 
         # Consigne - 1
         - button:
@@ -443,7 +458,7 @@ lvgl:
               - label:
                   id: lbl_minuterie
                   align: CENTER
-                  text: "2h"
+                  text: "TIMER"
             on_click:
               - lambda: |-
                   // Inactive -> 2 h -> 4 h -> 8 h -> 1 h -> inactive
