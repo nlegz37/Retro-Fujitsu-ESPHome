@@ -1,0 +1,200 @@
+# =============================================================================
+# Ecran tactile Waveshare 1.69" (ST7789V2 240x280 + tactile CST816T)
+# Branche sur l'ESP32 DevKit V1 :
+#   LCD_DIN -> D23   LCD_CLK -> D18   LCD_CS -> D19   LCD_DC -> D4
+#   LCD_RST -> D33   LCD_BL  -> D32
+#   TP_SDA  -> D21   TP_SCL  -> D22   (bus I2C partage avec la sonde SHT40)
+#   TP_RST  -> D26   TP_IRQ  -> D27
+#   VCC -> 3V3, GND -> GND
+#
+# Premiere version : temperature ambiante, consigne avec boutons - / +, mode.
+# L'ecran s'eteint apres 60 s sans toucher et se rallume au premier toucher.
+# Pour desactiver l'ecran : commenter la ligne "ecran: !include ecran.yaml"
+# dans retrofujitsu.yaml.
+# =============================================================================
+
+spi:
+  id: spi_ecran
+  clk_pin: GPIO18
+  mosi_pin: GPIO23
+
+output:
+  - platform: ledc
+    id: ecran_bl_pwm
+    pin: GPIO32
+
+light:
+  - platform: monochromatic
+    id: ecran_bl
+    name: "Ecran retroeclairage"
+    output: ecran_bl_pwm
+    restore_mode: ALWAYS_ON
+    default_transition_length: 300ms
+
+display:
+  - platform: mipi_spi
+    id: ecran
+    model: ST7789V
+    dimensions:
+      width: 240
+      height: 280
+      offset_width: 0
+      offset_height: 20
+    cs_pin: GPIO19
+    dc_pin: GPIO4
+    reset_pin: GPIO33
+    invert_colors: true
+    data_rate: 40MHz
+    auto_clear_enabled: false
+    update_interval: never
+
+touchscreen:
+  - platform: cst816
+    id: tactile
+    display: ecran
+    interrupt_pin: GPIO27
+    reset_pin: GPIO26
+    on_touch:
+      # Trace de test : coordonnees de chaque toucher dans les logs
+      - logger.log:
+          level: INFO
+          format: "Toucher ecran x=%d y=%d"
+          args: ['touch.x', 'touch.y']
+    on_release:
+      # Reveil de l'ecran au premier toucher
+      - if:
+          condition: lvgl.is_paused
+          then:
+            - lvgl.resume:
+            - lvgl.widget.redraw:
+            - light.turn_on: ecran_bl
+
+lvgl:
+  displays:
+    - ecran
+  touchscreens:
+    - tactile
+  buffer_size: 25%
+  color_depth: 16
+  bg_color: 0x000000
+  text_color: 0xFFFFFF
+  on_idle:
+    - timeout: 60s
+      then:
+        - light.turn_off: ecran_bl
+        - lvgl.pause:
+  pages:
+    - id: page_principale
+      bg_color: 0x000000
+      widgets:
+        - label:
+            align: TOP_MID
+            y: 18
+            text: "Ambiance"
+            text_font: montserrat_16
+            text_color: 0x9E9E9E
+        - label:
+            id: lbl_ambiance
+            align: TOP_MID
+            y: 42
+            text: "--"
+            text_font: montserrat_48
+
+        - label:
+            align: TOP_MID
+            y: 120
+            text: "Consigne"
+            text_font: montserrat_16
+            text_color: 0x9E9E9E
+        - button:
+            id: btn_moins
+            align: TOP_LEFT
+            x: 16
+            y: 146
+            width: 56
+            height: 56
+            radius: 28
+            bg_color: 0x2B2B2B
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "-"
+                  text_font: montserrat_28
+            on_click:
+              - if:
+                  condition:
+                    lambda: 'return !std::isnan(id(fujitsu_hp).target_temperature);'
+                  then:
+                    - climate.control:
+                        id: fujitsu_hp
+                        target_temperature: !lambda 'return std::max(16.0f, id(fujitsu_hp).target_temperature - 1.0f);'
+        - label:
+            id: lbl_consigne
+            align: TOP_MID
+            y: 152
+            text: "--"
+            text_font: montserrat_36
+            text_color: 0xFFB74D
+        - button:
+            id: btn_plus
+            align: TOP_RIGHT
+            x: -16
+            y: 146
+            width: 56
+            height: 56
+            radius: 28
+            bg_color: 0x2B2B2B
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "+"
+                  text_font: montserrat_28
+            on_click:
+              - if:
+                  condition:
+                    lambda: 'return !std::isnan(id(fujitsu_hp).target_temperature);'
+                  then:
+                    - climate.control:
+                        id: fujitsu_hp
+                        target_temperature: !lambda 'return std::min(30.0f, id(fujitsu_hp).target_temperature + 1.0f);'
+
+        - label:
+            id: lbl_mode
+            align: BOTTOM_MID
+            y: -24
+            text: "--"
+            text_font: montserrat_20
+
+interval:
+  # Rafraichissement de l'affichage
+  - interval: 2s
+    then:
+      - lvgl.label.update:
+          id: lbl_ambiance
+          text: !lambda |-
+            float t = id(corrected_room_temp).state;
+            if (std::isnan(t)) return std::string("--");
+            char buf[16];
+            snprintf(buf, sizeof(buf), "%.1f\u00b0", t);
+            return std::string(buf);
+      - lvgl.label.update:
+          id: lbl_consigne
+          text: !lambda |-
+            float t = id(fujitsu_hp).target_temperature;
+            if (std::isnan(t)) return std::string("--");
+            char buf[16];
+            snprintf(buf, sizeof(buf), "%.0f\u00b0", t);
+            return std::string(buf);
+      - lvgl.label.update:
+          id: lbl_mode
+          text: !lambda |-
+            switch (id(fujitsu_hp).mode) {
+              case climate::CLIMATE_MODE_OFF: return std::string("Arret");
+              case climate::CLIMATE_MODE_HEAT: return std::string("Chauffage");
+              case climate::CLIMATE_MODE_COOL: return std::string("Froid");
+              case climate::CLIMATE_MODE_DRY: return std::string("Deshumidification");
+              case climate::CLIMATE_MODE_FAN_ONLY: return std::string("Ventilation");
+              case climate::CLIMATE_MODE_AUTO:
+              case climate::CLIMATE_MODE_HEAT_COOL: return std::string("Auto");
+              default: return std::string("--");
+            }
