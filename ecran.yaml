@@ -11,7 +11,7 @@
 #   - arc + grand texte : temperature ambiante (choix "Temperature affichee")
 #   - petit texte sous l'arc : consigne, boutons - / + (16 a 30 degres)
 #   - bouton central : mode. Appuis successifs = mode suivant ; apres 5 s sans
-#     appui, le premier appui choisit OFF. Le mode est applique 2 s apres le
+#     appui, le premier appui choisit OFF (ou CHAUD si deja a l'arret). Le mode est applique 2 s apres le
 #     dernier appui.
 #   - icone eco : bascule le mode economie (estompee quand inactif)
 #   - bouton minuterie : affiche 2h au repos ; appuis = 2 h, 4 h, 8 h, 1 h puis
@@ -407,7 +407,9 @@ lvgl:
               - lambda: |-
                   uint32_t now = millis();
                   if (!id(ui_mode_pending) && (id(ui_mode_last_tap) == 0 || now - id(ui_mode_last_tap) > 5000)) {
-                    id(ui_mode_idx) = 0;   // premier appui apres 5 s : OFF
+                    // Premier appui apres 5 s : OFF, sauf si la clim est deja a l'arret,
+                    // auquel cas on passe directement au mode suivant (CHAUD).
+                    id(ui_mode_idx) = (id(fujitsu_hp).mode == climate::CLIMATE_MODE_OFF) ? 1 : 0;
                   } else {
                     id(ui_mode_idx) = (id(ui_mode_idx) + 1) % 6;
                   }
