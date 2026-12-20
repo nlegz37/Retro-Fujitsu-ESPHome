@@ -39,11 +39,13 @@ packages:
   programmation: !include programmation.yaml
 
 esphome:
-  # "aircon16" sert aussi de prefixe a tous les topics MQTT (aircon16/...) : ne pas le changer
-  # sans mettre a jour les equipements Jeedom qui l'utilisent.
-  # Version commerciale : ajouter "name_add_mac_suffix: true" pour un nom unique par module.
-  name: aircon16
-  friendly_name: "Aircon16"
+  # Firmware unique pour tous les modules : le nom technique recoit la fin de l'adresse MAC
+  # (ex. aircon-bf23d0, joignable en aircon-bf23d0.local) pour etre unique sur le reseau.
+  # Le prefixe des topics MQTT se regle depuis la page web : "Nom du module" (ex. aircon16).
+  # Vide = nom technique.
+  name: aircon
+  name_add_mac_suffix: true
+  friendly_name: "Aircon"
   project:
     name: "james.retro-fujitsu"
     version: "4A.13-rc1-mqtt1"   # 9 dec 2026 : decouverte MQTT + select Mode + heure SNTP
@@ -685,6 +687,12 @@ button:
           id(mqtt_client)->disable();
           id(mqtt_client)->enable();
 
+  # Le nouveau nom du module ne prend effet qu'au redemarrage
+  - platform: restart
+    name: "Nom du module - Appliquer (redemarre)"
+    icon: "mdi:rename"
+    entity_category: config
+
   # Efface le Wi-Fi enregistre (et les autres reglages memorises) puis redemarre :
   # l'ESP32 repasse en point d'acces "Aircon-Setup".
   - platform: factory_reset
@@ -800,6 +808,12 @@ globals:
     restore_value: true
     max_restore_data_length: 63
     initial_value: '""'
+  # Nom du module (prefixe des topics MQTT). Vide = nom technique avec la fin de la MAC.
+  - id: cfg_module_name
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 31
+    initial_value: '""'
 
 script:
   - id: apply_mqtt_config
@@ -809,8 +823,40 @@ script:
           if (id(cfg_mqtt_port) > 0) id(mqtt_client)->set_broker_port(id(cfg_mqtt_port));
           if (!id(cfg_mqtt_user).empty()) id(mqtt_client)->set_username(id(cfg_mqtt_user));
           if (!id(cfg_mqtt_pass).empty()) id(mqtt_client)->set_password(id(cfg_mqtt_pass));
+          // Prefixe des topics MQTT = "Nom du module", sinon le nom technique (aircon-xxxxxx)
+          std::string prefix = id(cfg_module_name).empty() ? std::string(App.get_name().c_str(), App.get_name().size()) : id(cfg_module_name);
+          id(mqtt_client)->set_topic_prefix(prefix, "");
+          id(mqtt_client)->set_birth_message(mqtt::MQTTMessage{prefix + "/status", "online", 0, true});
+          id(mqtt_client)->set_last_will(mqtt::MQTTMessage{prefix + "/status", "offline", 0, true});
+          id(mqtt_client)->set_shutdown_message(mqtt::MQTTMessage{prefix + "/status", "offline", 0, true});
+          id(mqtt_client)->set_log_message_template(mqtt::MQTTMessage{prefix + "/debug", "", 0, false});
+          ESP_LOGI("module", "Nom du module : %s (topics MQTT %s/...)", prefix.c_str(), prefix.c_str());
 
 text:
+  # Nom du module : prefixe des topics MQTT (lettres minuscules, chiffres, tirets).
+  # Pris en compte au redemarrage (bouton "Nom du module - Appliquer").
+  - platform: template
+    name: "Nom du module"
+    id: txt_module_name
+    icon: "mdi:rename"
+    entity_category: config
+    mode: text
+    max_length: 31
+    update_interval: 5s
+    lambda: |-
+      return id(cfg_module_name).empty() ? std::string(App.get_name().c_str(), App.get_name().size()) : id(cfg_module_name);
+    set_action:
+      - globals.set:
+          id: cfg_module_name
+          value: !lambda |-
+            std::string out;
+            for (char c : x) {
+              if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
+              if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') out += c;
+              else if (c == ' ') out += '-';
+            }
+            return out;
+
   - platform: template
     name: "MQTT - Broker (IP ou nom)"
     id: txt_mqtt_host
