@@ -1,3 +1,7 @@
+> **Préfixe des topics** : les exemples ci-dessous utilisent `aircon16`. Le préfixe est le « Nom du module »
+> réglé sur la page web (Expert → « Nom du module », puis « Nom du module - Appliquer (redemarre) »).
+> Sans nom, c'est le nom technique `aircon-xxxxxx` (fin de l'adresse MAC).
+
 # Intégration MQTT
 
 Le module publie ses entités sur le broker MQTT et annonce lui-même sa

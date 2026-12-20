@@ -169,7 +169,7 @@ function render() {
 function header() {
   const now = new Date();
   const d = now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-  const h = $(`<header><div><div class="date">${d}</div><div class="time">${pad(now.getHours())}:${pad(now.getMinutes())}</div></div>
+  const h = $(`<header><div><div class="date">${S.nom ? S.nom + " · " : ""}${d}</div><div class="time">${pad(now.getHours())}:${pad(now.getMinutes())}</div></div>
     <div class="nav"></div></header>`);
   const nav = h.querySelector(".nav");
   if (S.view === "home") {
@@ -487,10 +487,10 @@ async function saveProg() {
 
 // ----------------------------------------------------------------------------- rafraichissement
 async function refresh() {
-  const [m, f, n, e, r, p, pe] = await Promise.all([
+  const [m, f, n, e, r, p, pe, nom] = await Promise.all([
     apiGet("select", "Mode"), apiGet("select", "Fan Speed"), apiGet("number", "Set Temperature"),
     apiGet("switch", "Economy Mode"), apiGet("sensor", "Room Temp"), apiGet("switch", "Programmation"),
-    apiGet("text_sensor", "Prog etat"),
+    apiGet("text_sensor", "Prog etat"), apiGet("text", "Nom du module"),
   ]);
   if (m) S.mode = m.state ?? m.value;
   if (f) S.fan = f.state ?? f.value;
@@ -499,6 +499,7 @@ async function refresh() {
   if (r) S.room = r.value != null ? +r.value : NaN;
   if (p) S.prog = p.value === true || p.state === "ON";
   if (pe) S.progEtat = pe.state ?? pe.value ?? "";
+  if (nom) { S.nom = nom.state ?? nom.value ?? ""; if (S.nom) document.title = S.nom; }
 }
 
 function expert() {
