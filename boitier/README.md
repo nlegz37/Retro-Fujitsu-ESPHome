@@ -1,26 +1,25 @@
-# Boîtier mural (60 × 90 × 40 mm, portrait)
+# Boîtier mural v2 (paysage 90 × 60 × 40 mm, face avant bois clair)
 
-Pour l'écran Waveshare 1.69" Touch LCD Module monté devant l'ESP32 DevKit.
+Pour l'écran Waveshare 1.69" Touch LCD Module (à gauche) et la plaque à pastilles (sonde SHT40 en bas à droite).
 
-![Aperçu](apercu_boitier.png)
+![Aperçu](apercu_boitier_v2.png)
 
-## Pièces à imprimer
-| Fichier | Pièce | Conseil d'impression |
+## Pièces
+| Fichier | Pièce | Conseil |
 |---|---|---|
-| `coque_avant.stl` | Coque (face avant + côtés) | Face avant sur le plateau, sans supports |
-| `fond_mural.stl` | Fond vissé au mur | À plat, pattes vers le haut |
+| `corps.stl` | Fond + 4 côtés, coins arrondis R6 | Fond sur le plateau, sans supports |
+| `face_avant.stl` | Face avant 93 × 63 × 5 mm, déborde de 1,5 mm, coins vifs R2,5 | Face visible sur le plateau ; PLA chargé bois ou bois découpé laser |
 | `cadre_ecran.stl` | 2 barrettes de maintien de l'écran | À plat |
 
-`boitier_clim.step` : assemblage complet, pour un service d'impression ou une retouche dans un logiciel de CAO.
-`boitier.py` : modèle paramétrique (CadQuery) — dimensions modifiables en tête de fichier.
+`boitier_clim_v2.step` : assemblage. `boitier2.py` : modèle paramétrique (CadQuery).
 
-## Principe
-- **Écran** : la vitre se loge par l'intérieur dans une feuillure de 1,5 mm ; la face avant laisse une fenêtre de 30,6 × 38,6 mm (recouvre 1,25 mm du bord noir). Les 2 barrettes se vissent sur les plots du module (4 vis M2 × 4) puis sur les 4 plots de la coque (4 vis M2 × 6 autotaraudeuses, avant-trou 1,7 mm) et plaquent l'écran contre la face avant.
-- **Sonde** : compartiment séparé en bas (18 mm), fentes d'aération sous le boîtier ; fentes sur le dessus pour la circulation de l'air.
-- **Fixation** : le fond se visse au mur (2 vis à tête fraisée Ø4, entraxe 60 mm), passage de câble Ø20 au centre (trou de l'ancienne télécommande). La coque s'emboîte dessus et se bloque par 2 vis M3 × 8 par le dessous.
+## Écran inséré par l'avant
+La vitre (3,82 mm) se loge par l'extérieur dans la face avant et affleure ; elle repose sur un épaulement d'environ 1 mm, le circuit passe au travers. Derrière, 2 barrettes vissées sur le module (4 × M2 × 4) et sur 4 plots de la face avant (4 × M2 × 6 autotaraudeuses) tirent l'écran contre l'épaulement.
 
-## Visserie
-- 4 × M2 × 4 (barrettes → module écran)
-- 4 × M2 × 6 autotaraudeuses (barrettes → coque)
-- 2 × M3 × 8 (coque → fond)
-- 2 × vis Ø4 tête fraisée + chevilles (fond → mur)
+## Aérations
+- Face inférieure, côté droit (6 fentes, sous la sonde).
+- Face droite, au milieu (5 fentes).
+
+## Fixation
+- Corps vissé au mur : 2 vis Ø4 tête fraisée (entraxe 60 mm), passage de câble Ø20 au centre.
+- Face avant emboîtée (lèvre) et bloquée par 2 vis M3 × 8 par le dessous.
