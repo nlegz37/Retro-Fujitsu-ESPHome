@@ -1,0 +1,248 @@
+# =============================================================================
+# Programmation hebdomadaire (moteur dans l'ESP, fonctionne sans Jeedom)
+#
+# Stockage : un texte par jour ("Prog Lun" ... "Prog Dim"), 48 demi-heures de
+# 2 caracteres chacune (96 caracteres) :
+#   "--"            = hors plage
+#   lettre de mode  A = Auto, C = Chaud, F = Froid, D = Deshumidification, V = Ventilation
+#   lettre consigne a = 16 degres, b = 17 ... o = 30
+# Exemple : "Ae" = Auto a 20 degres pendant cette demi-heure.
+# Ces textes sont edites par la page web (onglet Programmation).
+#
+# Hors plage : mode et consigne reglables ("Prog hors plage mode" / "consigne"),
+# Off par defaut.
+#
+# Fonctionnement : a chaque changement de reglage attendu (debut ou fin de plage),
+# la programmation applique le mode et la consigne. Un reglage manuel (ecran,
+# telecommande, Jeedom) est respecte jusqu'au prochain changement de plage.
+# L'interrupteur "Programmation" met la prog en veille (STBY) sans perdre les
+# reglages.
+# =============================================================================
+
+globals:
+  # Dernier reglage applique par la prog (-1 = a reappliquer au prochain passage)
+  - id: prog_last_key
+    type: int
+    initial_value: '-1'
+  # true si au moins une plage est definie sur la semaine
+  - id: prog_dispo
+    type: bool
+    initial_value: 'false'
+
+switch:
+  - platform: template
+    name: "Programmation"
+    id: prog_active
+    icon: "mdi:calendar-clock"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - lambda: 'id(prog_last_key) = -1;'
+      - script.execute: prog_tick
+
+text:
+  - platform: template
+    name: "Prog Lun"
+    id: prog_lun
+    mode: text
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    max_length: 96
+    initial_value: ""
+    on_value:
+      - lambda: 'id(prog_last_key) = -1;'
+  - platform: template
+    name: "Prog Mar"
+    id: prog_mar
+    mode: text
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    max_length: 96
+    initial_value: ""
+    on_value:
+      - lambda: 'id(prog_last_key) = -1;'
+  - platform: template
+    name: "Prog Mer"
+    id: prog_mer
+    mode: text
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    max_length: 96
+    initial_value: ""
+    on_value:
+      - lambda: 'id(prog_last_key) = -1;'
+  - platform: template
+    name: "Prog Jeu"
+    id: prog_jeu
+    mode: text
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    max_length: 96
+    initial_value: ""
+    on_value:
+      - lambda: 'id(prog_last_key) = -1;'
+  - platform: template
+    name: "Prog Ven"
+    id: prog_ven
+    mode: text
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    max_length: 96
+    initial_value: ""
+    on_value:
+      - lambda: 'id(prog_last_key) = -1;'
+  - platform: template
+    name: "Prog Sam"
+    id: prog_sam
+    mode: text
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    max_length: 96
+    initial_value: ""
+    on_value:
+      - lambda: 'id(prog_last_key) = -1;'
+  - platform: template
+    name: "Prog Dim"
+    id: prog_dim
+    mode: text
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    max_length: 96
+    initial_value: ""
+    on_value:
+      - lambda: 'id(prog_last_key) = -1;'
+
+select:
+  - platform: template
+    name: "Prog hors plage mode"
+    id: prog_hors_mode
+    icon: "mdi:calendar-remove"
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options:
+      - "Off"
+      - "Auto"
+      - "Chaud"
+      - "Froid"
+      - "Deshu"
+      - "Ventil"
+    initial_option: "Off"
+    on_value:
+      - lambda: 'id(prog_last_key) = -1;'
+
+number:
+  - platform: template
+    name: "Prog hors plage consigne"
+    id: prog_hors_consigne
+    icon: "mdi:thermometer"
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    min_value: 16
+    max_value: 30
+    step: 1
+    initial_value: 18
+    unit_of_measurement: "°C"
+    mode: box
+    on_value:
+      - lambda: 'id(prog_last_key) = -1;'
+
+text_sensor:
+  - platform: template
+    name: "Prog etat"
+    id: prog_etat
+    icon: "mdi:calendar-check"
+    update_interval: 5s
+    lambda: |-
+      const std::string *jours[] = {&id(prog_lun).state, &id(prog_mar).state, &id(prog_mer).state,
+                                    &id(prog_jeu).state, &id(prog_ven).state, &id(prog_sam).state,
+                                    &id(prog_dim).state};
+      bool dispo = false;
+      for (auto *j : jours) {
+        for (char c : *j) {
+          if (c != '-') { dispo = true; break; }
+        }
+        if (dispo) break;
+      }
+      id(prog_dispo) = dispo;
+      if (!dispo) return std::string("Indisponible");
+      return std::string(id(prog_active).state ? "Active" : "Veille");
+
+script:
+  - id: prog_tick
+    mode: single
+    then:
+      - lambda: |-
+          if (!id(prog_active).state) return;
+          auto now = id(sntp_time).now();
+          if (!now.is_valid()) return;
+          // day_of_week : 1 = dimanche ... 7 = samedi
+          const std::string *jour = nullptr;
+          switch (now.day_of_week) {
+            case 1: jour = &id(prog_dim).state; break;
+            case 2: jour = &id(prog_lun).state; break;
+            case 3: jour = &id(prog_mar).state; break;
+            case 4: jour = &id(prog_mer).state; break;
+            case 5: jour = &id(prog_jeu).state; break;
+            case 6: jour = &id(prog_ven).state; break;
+            default: jour = &id(prog_sam).state; break;
+          }
+          int cell = now.hour * 2 + (now.minute >= 30 ? 1 : 0);
+          char mc = '-', tc = '-';
+          if ((int) jour->size() >= (cell + 1) * 2) {
+            mc = (*jour)[cell * 2];
+            tc = (*jour)[cell * 2 + 1];
+          }
+          int mode_idx;      // 0 Off, 1 Auto, 2 Chaud, 3 Froid, 4 Deshu, 5 Ventil
+          int temp;
+          if (mc == '-' || tc < 'a' || tc > 'o') {
+            // Hors plage
+            auto idx = id(prog_hors_mode).active_index();
+            mode_idx = idx.has_value() ? (int) *idx : 0;
+            temp = (int) id(prog_hors_consigne).state;
+          } else {
+            switch (mc) {
+              case 'C': mode_idx = 2; break;
+              case 'F': mode_idx = 3; break;
+              case 'D': mode_idx = 4; break;
+              case 'V': mode_idx = 5; break;
+              default: mode_idx = 1; break;
+            }
+            temp = 16 + (tc - 'a');
+          }
+          if (temp < 16 || temp > 30) temp = 20;
+          int key = mode_idx * 100 + temp;
+          if (key == id(prog_last_key)) return;   // rien de change : on respecte le manuel
+          id(prog_last_key) = key;
+
+          climate::ClimateMode m = climate::CLIMATE_MODE_OFF;
+          switch (mode_idx) {
+            case 1:
+              m = id(fujitsu_hp).get_traits().supports_mode(climate::CLIMATE_MODE_HEAT_COOL)
+                    ? climate::CLIMATE_MODE_HEAT_COOL : climate::CLIMATE_MODE_AUTO;
+              break;
+            case 2: m = climate::CLIMATE_MODE_HEAT; break;
+            case 3: m = climate::CLIMATE_MODE_COOL; break;
+            case 4: m = climate::CLIMATE_MODE_DRY; break;
+            case 5: m = climate::CLIMATE_MODE_FAN_ONLY; break;
+            default: m = climate::CLIMATE_MODE_OFF; break;
+          }
+          auto call = id(fujitsu_hp).make_call();
+          call.set_mode(m);
+          if (m != climate::CLIMATE_MODE_OFF && m != climate::CLIMATE_MODE_FAN_ONLY)
+            call.set_target_temperature((float) temp);
+          call.perform();
+          ESP_LOGI("prog", "Programmation : mode %d, consigne %d", mode_idx, temp);
+
+interval:
+  - interval: 20s
+    then:
+      - script.execute: prog_tick

@@ -36,6 +36,7 @@ substitutions:
 # Ecran tactile (voir ecran.yaml). Commenter la ligne "ecran:" pour fonctionner sans ecran.
 packages:
   ecran: !include ecran.yaml
+  programmation: !include programmation.yaml
 
 esphome:
   # "aircon16" sert aussi de prefixe a tous les topics MQTT (aircon16/...) : ne pas le changer
@@ -214,6 +215,8 @@ web_server:
   port: 80
   version: 2
   log: false
+  # Page d'accueil simplifiee + programmation (bouton "Expert" = page ESPHome d'origine)
+  js_include: "web/ui.js"
 
 # Bus I2C pour la sonde d'ambiance SHT40 (DevKit V1 : SDA = D21, SCL = D22).
 # Le tactile d'un futur ecran pourra se brancher en parallele (adresse differente).
