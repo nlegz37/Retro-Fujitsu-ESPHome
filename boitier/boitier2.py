@@ -36,17 +36,34 @@ for sx in (-1, 1):
     body = body.cut(cq.Workplane("XY").center(sx * 30, 0).circle(2.2).extrude(BACK_T))
     body = body.cut(cq.Workplane("XY").workplane(offset=BACK_T - 2.2).center(sx * 30, 0)
                     .circle(2.2).workplane(offset=2.2).circle(4.4).loft())
-body = body.cut(cq.Workplane("XY").circle(10).extrude(BACK_T))
+# passage de cable : en bas a gauche, dans la bande libre a cote de la plaque (cote borniers LIN)
+CABLE_X, CABLE_Y, CABLE_D = -36.5, -13.0, 10.0
+body = body.cut(cq.Workplane("XY").center(CABLE_X, CABLE_Y).circle(CABLE_D / 2).extrude(BACK_T))
 
-# aerations : face inferieure a droite (sous la sonde) et face droite au milieu
+# plaque veroboard 70 x 50 (trous de fixation a entraxe 66 x 46), tournee en paysage,
+# USB de l'ESP vers la gauche : 4 plots avec avant-trou pour vis auto-taraudeuse M2,5
+PB_W, PB_H, PB_DX, PB_DY = 70.0, 50.0, 66.0, 46.0
+PB_X = W / 2 - WALL - 3.0 - PB_W / 2       # bord droit de la plaque a 3 mm de la paroi
+PB_Y = 0.0
+PB_STANDOFF = 4.0                           # hauteur des plots (degagement des soudures)
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        body = body.union(cq.Workplane("XY").workplane(offset=BACK_T)
+                          .center(PB_X + sx * PB_DX / 2, PB_Y + sy * PB_DY / 2)
+                          .circle(2.75).extrude(PB_STANDOFF))
+        body = body.cut(cq.Workplane("XY").workplane(offset=BACK_T - 1.0)
+                        .center(PB_X + sx * PB_DX / 2, PB_Y + sy * PB_DY / 2)
+                        .circle(1.05).extrude(PB_STANDOFF + 1.0))
+
+# aerations : face inferieure a droite et bas de la face droite (sonde SHT40 deportee sur fils, collee dans l'angle)
 SLOT_W, SLOT_L = 2.2, 20.0
 zc = BACK_T + (D - BACK_T) / 2
 for i in range(6):
     x = W / 2 - 10 - i * 5.0
     body = body.cut(cq.Workplane("XY").box(SLOT_W, WALL + 2, SLOT_L).edges("|Y").fillet(1.0)
                     .translate((x, -H / 2 + WALL / 2, zc)))
-for i in range(5):
-    y = -8 + i * 4.0
+for i in range(4):
+    y = -H / 2 + 9 + i * 4.0          # en bas de la face droite, au niveau de la sonde
     body = body.cut(cq.Workplane("XY").box(WALL + 2, SLOT_W, SLOT_L).edges("|X").fillet(1.0)
                     .translate((W / 2 - WALL / 2, y, zc)))
 

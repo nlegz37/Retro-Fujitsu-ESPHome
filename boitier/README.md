@@ -29,3 +29,8 @@ La vitre (3,82 mm) se loge par l'extérieur dans la face avant et affleure ; ell
 - La vitre se pose par l'avant dans la couche 1 (retrait de 0,2 mm) et repose sur la couche 2 ; le circuit passe dans la couche 2.
 - Les barrettes `cadre_ecran.stl` se vissent dans les 4 avant-trous de la couche 2 (vis à bois Ø2,2 × 6).
 - Utiliser le corps `corps_pour_face_bois.stl` : ses 2 trous du dessous tombent au milieu du chant de la couche 2 (vis à bois Ø2,2 × 8).
+
+## Électronique (v3)
+- Plaque à trous 70 × 50 mm (trous de fixation à entraxe 66 × 46), tournée en paysage, USB de l'ESP vers la gauche : 4 plots de 4 mm dans le fond, avant-trou Ø2,1 pour vis auto-taraudeuse M2,5 × 8.
+- Sonde SHT40 déportée sur 4 fils, collée dans l'angle bas-droit contre les aérations (loin de la chaleur de l'ESP).
+- Passage de câble Ø10 en bas à gauche, à côté de la plaque.
