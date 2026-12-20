@@ -230,6 +230,11 @@ script:
             auto now = id(sntp_time).now();
             if (!now.is_valid()) return std::string("--");
             return now.strftime("%d/%m/%Y %H:%M");
+      - lvgl.label.update:
+          id: lbl_ip
+          text: !lambda |-
+            if (!id(ip_address).has_state() || id(ip_address).state.empty()) return std::string("Wi-Fi...");
+            return id(ip_address).state;
 
 interval:
   - interval: 2s
@@ -403,12 +408,24 @@ lvgl:
         # Date et heure
         - label:
             id: lbl_date
-            x: 66
-            y: 250
-            width: 109
-            height: 20
+            x: 62
+            y: 242
+            width: 116
+            height: 16
             text: "--"
             text_color: 0xFFFFFF
+            text_align: CENTER
+            text_font: montserrat_12
+
+        # Adresse IP de l'ESP (sous la date et l'heure)
+        - label:
+            id: lbl_ip
+            x: 62
+            y: 259
+            width: 116
+            height: 16
+            text: "--"
+            text_color: 0x94A3B8
             text_align: CENTER
             text_font: montserrat_12
 
