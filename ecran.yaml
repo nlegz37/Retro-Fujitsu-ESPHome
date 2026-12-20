@@ -17,7 +17,8 @@
 #   - bouton minuterie : affiche TIMER au repos ; appuis = 2 h, 4 h, 8 h, 1 h puis
 #     arret de la minuterie ; compte a rebours (ex. 1H58) ; appui long = annuler ;
 #     remise a zero a chaque changement de mode ou extinction
-#   - bouton PROG : page de programmation (a definir)
+#   - bouton PROG : vert = programmation active, bleu clair STBY = en veille,
+#     grise = aucune plage ; appui = bascule active / veille
 # L'ecran s'eteint apres 60 s sans toucher et se rallume au premier toucher.
 # Pour desactiver l'ecran : commenter la ligne "ecran: !include ecran.yaml"
 # dans retrofujitsu.yaml.
@@ -215,6 +216,14 @@ script:
             char buf[16];
             snprintf(buf, sizeof(buf), "%uH%02u", (unsigned) (min / 60), (unsigned) (min % 60));
             return std::string(buf);
+      - lvgl.widget.update:
+          id: btn_prog
+          state:
+            disabled: !lambda 'return !id(prog_dispo);'
+            checked: !lambda 'return id(prog_dispo) && !id(prog_active).state;'
+      - lvgl.label.update:
+          id: lbl_prog
+          text: !lambda 'return std::string((id(prog_dispo) && !id(prog_active).state) ? "STBY" : "PROG");'
       - lvgl.label.update:
           id: lbl_date
           text: !lambda |-
@@ -433,19 +442,28 @@ lvgl:
               - script.execute: ui_apply_mode
               - script.execute: ui_refresh
 
-        # Programmation (page a definir)
+        # Programmation : vert "PROG" = active, bleu clair "STBY" = en veille,
+        # grise = aucune plage definie (programmation sur la page web)
         - button:
             id: btn_prog
             x: 180
             y: 245
             width: 50
             height: 25
+            bg_color: 0x10B981
+            checked:
+              bg_color: 0x7DD3FC
+            disabled:
+              bg_color: 0x4B5563
             widgets:
               - label:
+                  id: lbl_prog
                   align: CENTER
                   text: "PROG"
+                  text_color: 0x04110C
             on_click:
-              - lvgl.page.show: page_prog
+              - switch.toggle: prog_active
+              - script.execute: ui_refresh
 
         # Minuterie d'arret : 1, 2, 4, 8 h ; appui long = annuler
         - button:
@@ -473,31 +491,3 @@ lvgl:
                   id(ui_timer_idx) = 0;
                   id(ui_timer_end) = 0;
               - script.execute: ui_refresh
-
-    # ---------------------------------------------------------------- page programmation
-    - id: page_prog
-      bg_color: 0x111827
-      pad_all: 0
-      scrollbar_mode: "OFF"
-      widgets:
-        - label:
-            align: TOP_MID
-            y: 30
-            text: "Programmation"
-            text_font: montserrat_20
-            text_color: 0xF1F5F9
-        - label:
-            align: CENTER
-            text: "A definir"
-            text_color: 0x9E9E9E
-        - button:
-            align: BOTTOM_MID
-            y: -20
-            width: 120
-            height: 40
-            widgets:
-              - label:
-                  align: CENTER
-                  text: "Retour"
-            on_click:
-              - lvgl.page.show: page_principale

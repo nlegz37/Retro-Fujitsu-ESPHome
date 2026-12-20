@@ -78,3 +78,14 @@ Intégration MQTT active, découverte activée (préfixe `homeassistant`) :
 l'appareil apparaît dans *Paramètres > Appareils et services > MQTT*.
 Si l'intégration ESPHome (API native) est aussi configurée pour ce module,
 la désactiver pour éviter les entités en double.
+
+## Programmation hebdomadaire
+
+| Info | Topic état | Topic commande | Valeurs |
+|------|-----------|----------------|---------|
+| Programmation (active / veille) | `aircon16/switch/programmation/state` | `aircon16/switch/programmation/command` | `ON` (PROG), `OFF` (STBY) |
+| État de la programmation | `aircon16/sensor/prog_etat/state` | — | `Active`, `Veille`, `Indisponible` |
+| Hors plage : mode | `aircon16/select/prog_hors_plage_mode/state` | `aircon16/select/prog_hors_plage_mode/command` | `Off`, `Auto`, `Chaud`, `Froid`, `Deshu`, `Ventil` |
+| Hors plage : consigne | `aircon16/number/prog_hors_plage_consigne/state` | `aircon16/number/prog_hors_plage_consigne/command` | 16–30 |
+
+Les plannings (`Prog Lun` … `Prog Dim`) se règlent depuis la page web de l'ESP, onglet « Programmation ».
