@@ -52,10 +52,13 @@ for i in range(5):
 
 # trous des 2 vis de fermeture (M3 par le dessous, vers les pattes de la face avant)
 SCREW_X = (-25.0, 12.0)
-SCREW_Z = D - 4.0
+import os
+WOOD = os.environ.get('FACE_BOIS') == '1'   # face avant bois 2 couches : vis dans le chant de la couche arriere
+SCREW_Z = D - 1.5 if WOOD else D - 4.0
 for x in SCREW_X:
-    body = body.cut(cq.Workplane("XY").box(3.4, WALL + 2, 3.4).translate((x, -H / 2 + WALL / 2, SCREW_Z))
-                    .edges("|Y").fillet(1.6))
+    hd = 2.6 if WOOD else 3.4
+    body = body.cut(cq.Workplane("XY").box(hd, WALL + 2, hd).translate((x, -H / 2 + WALL / 2, SCREW_Z))
+                    .edges("|Y").fillet(hd / 2 - 0.05))
 
 # ---------------- face avant (rapportee, deborde de OVER tout autour)
 front = (cq.Workplane("XY").rect(W + 2 * OVER, H + 2 * OVER).extrude(F_T)

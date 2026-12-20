@@ -23,3 +23,9 @@ La vitre (3,82 mm) se loge par l'extérieur dans la face avant et affleure ; ell
 ## Fixation
 - Corps vissé au mur : 2 vis Ø4 tête fraisée (entraxe 60 mm), passage de câble Ø20 au centre.
 - Face avant emboîtée (lèvre) et bloquée par 2 vis M3 × 8 par le dessous.
+
+## Variante : face avant en bois découpé au laser
+- `face_avant_bois.dxf` (mm, 1:1) : **couche 1** (calque `COUCHE1_4mm`, bois 4 mm, face visible, logement de la vitre traversant) et **couche 2** (calque `COUCHE2_3mm`, bois 3 mm, collée derrière, centrée ; elle s'emboîte dans le corps). Le calque `INFO_NE_PAS_DECOUPER` contient seulement les légendes.
+- La vitre se pose par l'avant dans la couche 1 (retrait de 0,2 mm) et repose sur la couche 2 ; le circuit passe dans la couche 2.
+- Les barrettes `cadre_ecran.stl` se vissent dans les 4 avant-trous de la couche 2 (vis à bois Ø2,2 × 6).
+- Utiliser le corps `corps_pour_face_bois.stl` : ses 2 trous du dessous tombent au milieu du chant de la couche 2 (vis à bois Ø2,2 × 8).
