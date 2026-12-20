@@ -253,20 +253,48 @@ function prog(w) {
   st.querySelector(".row").appendChild(progButton());
   w.appendChild(st);
 
-  // Choix des jours
-  const dc = $(`<div class="card"><div class="lbl">Jours modifiés</div><div class="row days"></div>
-    <div class="row grp" style="margin-top:6px"></div></div>`);
-  DAYS.forEach((d, i) => dc.querySelector(".days").appendChild(btn(d.label, () => { S.target = { kind: "day", idx: i }; S.sel = null; render(); },
-    S.target.kind === "day" && S.target.idx === i ? "cur" : "")));
-  GROUPS.forEach((g, i) => dc.querySelector(".grp").appendChild(btn(g.label, () => {
-    S.target = { kind: "grp", idx: i }; S.sel = null;
-    // un groupe s'edite a partir du premier jour : on recopie ce jour sur tout le groupe
-    const ref = S.week[g.days[0]].slice();
-    for (const d of g.days) S.week[d] = ref.slice();
-    S.dirty = true; render();
-  }, S.target.kind === "grp" && S.target.idx === i ? "cur" : "")));
-  if (S.target.kind === "grp")
-    dc.appendChild($(`<div class="hint">Le planning de ${DAYS[GROUPS[S.target.idx].days[0]].label} est appliqué à tout le groupe.</div>`));
+  // Choix du jour edite
+  const dc = $(`<div class="card"><div class="lbl">Jour</div><div class="row days"></div>
+    <div class="row cp" style="margin-top:8px"></div></div>`);
+  DAYS.forEach((d, i) => dc.querySelector(".days").appendChild(btn(d.label, () => {
+    S.target = { kind: "day", idx: i }; S.sel = null; S.copyOpen = false; render();
+  }, S.target.idx === i ? "cur" : "")));
+  const src = S.target.idx;
+  if (!S.copyOpen) {
+    dc.querySelector(".cp").appendChild(btn(`Copier ${DAYS[src].label} vers…`, () => {
+      S.copyOpen = true; S.copyTo = new Set(); render();
+    }));
+  } else {
+    // Panneau de copie : choix des jours de destination
+    const pan = $(`<div style="width:100%"><div class="hint">Copier le planning de ${DAYS[src].label} vers :</div>
+      <div class="row cdays"></div><div class="row cgrp" style="margin-top:6px"></div>
+      <div class="row cact" style="margin-top:10px"></div></div>`);
+    DAYS.forEach((d, i) => {
+      if (i === src) return;
+      pan.querySelector(".cdays").appendChild(btn(d.label, () => {
+        if (S.copyTo.has(i)) S.copyTo.delete(i); else S.copyTo.add(i);
+        render();
+      }, S.copyTo.has(i) ? "on" : ""));
+    });
+    GROUPS.forEach((g) => pan.querySelector(".cgrp").appendChild(btn(g.label, () => {
+      const tous = g.days.filter((d) => d !== src).every((d) => S.copyTo.has(d));
+      for (const d of g.days) if (d !== src) { if (tous) S.copyTo.delete(d); else S.copyTo.add(d); }
+      render();
+    })));
+    pan.querySelector(".cact").appendChild(btn("Fermer", () => { S.copyOpen = false; render(); }));
+    const ok = btn(`Copier (${S.copyTo.size})`, () => {
+      const ref = S.week[src].slice();
+      const noms = [];
+      for (const d of S.copyTo) { S.week[d] = ref.slice(); noms.push(DAYS[d].label); }
+      S.dirty = true; S.copyOpen = false;
+      S.copyMsg = `Planning de ${DAYS[src].label} copié vers ${noms.join(", ")}.`;
+      render();
+    }, "save");
+    if (S.copyTo.size === 0) ok.disabled = true;
+    pan.querySelector(".cact").appendChild(ok);
+    dc.querySelector(".cp").appendChild(pan);
+  }
+  if (S.copyMsg) { dc.appendChild($(`<div class="hint">${S.copyMsg}</div>`)); S.copyMsg = ""; }
   w.appendChild(dc);
 
   // Reglages pour une nouvelle plage / la plage selectionnee
