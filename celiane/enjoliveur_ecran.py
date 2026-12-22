@@ -16,16 +16,20 @@ Z_PCB = Z_FRONT - 0.15 - MOD_T                  # dos du circuit
 def box(x0, x1, y0, y1, z0, z1):
     return cq.Solid.makeBox(x1 - x0, y1 - y0, z1 - z0, cq.Vector(x0, y0, z0))
 
-# 1) pattes de clipsage d'origine (+ leur raccord) et jupe peripherique
-pattes = None
-for sx in (-1, 1):
-    b = box(18.3, 21.0, -6.6, 6.6, -13.5, Z_GLASS + 0.01) if sx > 0 else box(-21.0, -18.3, -6.6, 6.6, -13.5, Z_GLASS + 0.01)
-    p = leg.intersect(b)
-    pattes = p if pattes is None else pattes.fuse(p)
+# 1) pattes de clipsage : profil releve sur l'obturateur Legrand (y = 0), refaites pleines
+#    (les nervures d'origine, 0,6 mm, sont trop fines pour l'impression nylon)
+LEG_W = 12.2
+def patte(sx):
+    prof = [(18.5, -12.97), (20.16, -12.97), (20.16, -10.0), (20.65, -5.55), (20.74, -3.55),
+            (20.16, -3.5), (20.16, Z_GLASS - 1.0), (18.5, Z_GLASS - 1.0)]
+    w = cq.Workplane("XZ").polyline(prof).close().extrude(LEG_W / 2, both=True)
+    w = w.edges("|Y and <Z").chamfer(0.4)
+    return w if sx > 0 else w.mirror("YZ")
+pattes = patte(1).union(patte(-1)).val()
 coins = None
 for sx in (-1, 1):
     for sy in (-1, 1):
-        x0, x1 = sorted((sx * 12.0, sx * 23.5)); y0, y1 = sorted((sy * 12.0, sy * 23.5))
+        x0, x1 = sorted((sx * 7.0, sx * 28.0)); y0, y1 = sorted((sy * 7.0, sy * 28.0))
         c = leg.intersect(box(x0, x1, y0, y1, -13.5, Z_GLASS - 1.0))
         coins = c if coins is None else coins.fuse(c)
 anneau = cq.Solid.makeCylinder(R_CAP + 1, 5.0, cq.Vector(0, 0, 2.0)).cut(cq.Solid.makeCylinder(24.0, 5.0, cq.Vector(0, 0, 2.0)))
@@ -38,11 +42,11 @@ piece = cap.union(cq.Workplane().add(pattes)).union(cq.Workplane().add(jupe)).un
 # logement de la vitre + passage du circuit
 piece = piece.cut(cq.Workplane("XY").workplane(offset=Z_GLASS).rect(GL_W + CLR, GL_H + CLR).extrude(10).edges("|Z").fillet(GL_R))
 piece = piece.cut(cq.Workplane("XY").workplane(offset=Z_PCB - 0.3).rect(PCB_W + 0.5, PCB_H + 0.5).extrude(20).edges("|Z").fillet(PCB_R))
-# fentes d'aeration dans les deux croissants lateraux (droite : sonde)
+# fentes d'aeration : une fente verticale par croissant, au-dessus d'une zone vide
+# (entre les pattes de clipsage et la jupe), pour qu'elle ne coupe aucune structure
 for sx in (-1, 1):
-    for i, y in enumerate((-7.5, -2.5, 2.5, 7.5)):
-        piece = piece.cut(cq.Workplane("XY").workplane(offset=Z_GLASS - 1.7).center(sx * 22.7, y)
-                          .slot2D(4.6, 1.6, 0).extrude(10))
+    piece = piece.cut(cq.Workplane("XY").workplane(offset=Z_GLASS - 1.6 - 0.01).center(sx * 21.6, 0)
+                      .slot2D(14.0, 1.4, 90).extrude(10))
 # ne garder que la piece principale (supprime les fragments isoles d'origine)
 _sols = sorted(piece.solids().vals(), key=lambda so: so.Volume(), reverse=True)
 print("fragments ecartes (mm3) :", [round(so.Volume(), 2) for so in _sols[1:]])
